@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Feud — Controller</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #101528;
+    color: #eee;
+    padding: 12px;
+    padding-bottom: 40px;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 20px; color: #ffd54f; margin-bottom: 2px; }
+  #status { font-size: 12px; color: #9fa8da; margin-bottom: 12px; }
+  #status.on { color: #7cf07c; }
+  .card {
+    background: #1a2142;
+    border: 1px solid #2e3a70;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #7986cb;
+    margin-bottom: 10px;
+  }
+  button {
+    font-size: 15px;
+    font-weight: 700;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #2e3a70;
+    color: #fff;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active { transform: scale(.96); }
+  button.gold { background: #f57c00; }
+  button.green { background: #2e7d32; }
+  button.red { background: #c62828; }
+  button.blue { background: #1565c0; }
+  button.ghost { background: transparent; border: 1px solid #4a5aa8; color: #aab4e8; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .qtext { font-size: 17px; font-weight: 700; color: #ffd54f; margin-bottom: 10px; }
+  .answer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid #242d5c;
+  }
+  .answer-row .n { min-width: 26px; text-align: center; font-weight: 800; color: #7986cb; }
+  .answer-row .atext { flex: 1; font-weight: 600; }
+  .answer-row .apts { color: #ffd54f; font-weight: 800; min-width: 34px; text-align: right; }
+  .answer-row .tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: #2e3a70; color: #aab4e8; }
+  .answer-row.shown .atext { color: #7cf07c; }
+  .answer-row button { padding: 8px 12px; font-size: 13px; }
+  .teams2 { display: flex; gap: 10px; }
+  .teambox { flex: 1; background: #141a38; border-radius: 8px; padding: 10px; }
+  .teambox .tn { font-size: 12px; color: #9fa8da; margin-bottom: 4px; }
+  .teambox input.tname-input {
+    width: 100%;
+    background: #0d1128;
+    border: 1px solid #2e3a70;
+    color: #fff;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .teambox .sc { font-size: 30px; font-weight: 900; color: #ffd54f; margin-bottom: 8px; }
+  .teambox .row { gap: 6px; }
+  .teambox button { padding: 8px 10px; font-size: 13px; }
+  .strike-btns { display: flex; gap: 8px; align-items: center; }
+  .xcount { font-size: 20px; font-weight: 900; color: #ff5252; margin-left: 6px; }
+  #strikehint { font-size: 12px; color: #9fa8da; margin-top: 8px; }
+  .phasebanner {
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #ffd54f;
+    background: #141a38;
+    border: 1px solid #2e3a70;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  #stephint { font-size: 13px; color: #c5cdf5; margin-bottom: 10px; }
+  .picklabel { font-size: 13px; color: #9fa8da; margin-bottom: 6px; }
+  .warn { color: #ff8a80; font-weight: 700; font-size: 13px; min-height: 18px; margin: 8px 0; }
+  .foresult { font-size: 13px; color: #c5cdf5; margin: 8px 0; }
+  .foresult b { color: #ffd54f; }
+  .potline { font-size: 15px; font-weight: 700; color: #7cf07c; margin: 8px 0; }
+  #awardline { font-size: 15px; font-weight: 800; color: #7cf07c; margin-top: 8px; }
+  .editor-round { border-top: 1px dashed #2e3a70; padding-top: 10px; margin-top: 10px; }
+  .ea { display: flex; gap: 6px; margin-bottom: 6px; }
+  .ea input.t { flex: 1; }
+  .ea input.p { width: 60px; }
+  .del { color: #ff8a80; font-size: 12px; background: transparent; border: 1px solid #c62828; }
+  details summary { cursor: pointer; color: #7986cb; font-weight: 700; }
+  .muted { color: #6b76b3; font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+  <h1>Family Feud Controller</h1>
+  <div id="status">connecting...</div>
+
+  <div class="card">
+    <h2>Round</h2>
+    <div class="row">
+      <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex-1})">&#8592;</button>
+      <select id="roundsel" onchange="act({type:'set_round', index: parseInt(this.value,10)})"></select>
+      <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex+1})">&#8594;</button>
+    </div>
+    <div class="qtext" id="qtext" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Game state</h2>
+    <div class="phasebanner" id="phasebanner"></div>
+    <div id="stephint"></div>
+
+    <div id="flowfaceoff" style="display:none">
+      <div class="picklabel">Whose guess are you revealing?</div>
+      <div class="row">
+        <button class="ghost" id="fog0" onclick="pickFoTeam(0)">Team 1</button>
+        <button class="ghost" id="fog1" onclick="pickFoTeam(1)">Team 2</button>
+        <button class="ghost" id="fom0" onclick="act({type:'faceoff_miss', team:0})">T1 missed</button>
+        <button class="ghost" id="fom1" onclick="act({type:'faceoff_miss', team:1})">T2 missed</button>
+      </div>
+      <div class="warn" id="fowarn"></div>
+      <div class="foresult" id="foresult"></div>
+      <div class="row" id="foplaypick" style="display:none">
+        <button class="gold" id="fpplay"></button>
+        <button class="blue" id="fppass"></button>
+      </div>
+      <button class="ghost" id="foreset" style="display:none;margin-top:8px" onclick="act({type:'faceoff_reset'})">Restart face-off</button>
+    </div>
+
+    <div class="potline" id="potline"></div>
+    <div class="row" id="stealbtns" style="display:none">
+      <button class="red" onclick="act({type:'steal_fail'})">STEAL FAILED &mdash; points to other team</button>
+    </div>
+    <div id="awardline"></div>
+  </div>
+
+  <div class="card">
+    <h2>Answers &mdash; tap to reveal</h2>
+    <div id="answers"></div>
+  </div>
+
+  <div class="card">
+    <h2>Strikes</h2>
+    <div class="strike-btns">
+      <button class="red" onclick="act({type:'strike'})">&#10060; STRIKE</button>
+      <button class="ghost" onclick="act({type:'clear_strikes'})">Clear</button>
+      <span class="xcount" id="xcount">0 / 3</span>
+    </div>
+    <div id="strikehint"></div>
+  </div>
+
+  <div class="card">
+    <h2>Teams</h2>
+    <div class="teams2">
+      <div class="teambox">
+        <div class="tn">Team 1</div>
+        <input class="tname-input" id="tn0" placeholder="Team 1 name" onchange="act({type:'set_team_name', team:0, name:this.value})">
+        <div class="sc" id="sc0">0</div>
+        <div class="row">
+          <button class="green" onclick="act({type:'award_revealed', team:0})">+Revealed</button>
+          <button onclick="act({type:'award', team:0, points:10})">+10</button>
+          <button onclick="act({type:'award', team:0, points:-10})">-10</button>
+        </div>
+      </div>
+      <div class="teambox">
+        <div class="tn">Team 2</div>
+        <input class="tname-input" id="tn1" placeholder="Team 2 name" onchange="act({type:'set_team_name', team:1, name:this.value})">
+        <div class="sc" id="sc1">0</div>
+        <div class="row">
+          <button class="green" onclick="act({type:'award_revealed', team:1})">+Revealed</button>
+          <button onclick="act({type:'award', team:1, points:10})">+10</button>
+          <button onclick="act({type:'award', team:1, points:-10})">-10</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" onclick="if(confirm('Reset both scores to 0?')) act({type:'reset_scores'})">Reset scores</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Manage rounds (questions &amp; answers)</summary>
+      <div class="muted">Changes are saved to questions.json and become the new game. Adding a round restarts at round 1.</div>
+      <div id="roundlist" style="margin:10px 0"></div>
+      <div class="editor-round">
+        <div class="muted">Editing: <span id="editlabel">-</span></div>
+        <input id="eq" placeholder="Question" style="width:100%; margin:8px 0">
+        <div id="eanswers"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" onclick="addEditorAnswer()">+ answer row</button>
+          <button class="green" onclick="saveRound()">Save round</button>
+          <button class="gold" onclick="newRound()">New round</button>
+          <button class="del" onclick="deleteRound()">Delete round</button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+<script>
+  let st = null;
+  let foTeam = null;
+  let editIndex = -1;
+  const statusEl = document.getElementById('status');
+
+  function act(a) {
+    fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(a),
+    });
+  }
+
+  function render() {
+    if (!st) return;
+    statusEl.textContent = 'Connected — live sync active';
+    statusEl.className = 'on';
+
+    const sel = document.getElementById('roundsel');
+    if (sel.options.length !== st.rounds.length) {
+      sel.innerHTML = st.rounds.map((r, i) => '<option value="' + i + '">Round ' + (i + 1) + ' of ' + st.rounds.length + '</option>').join('');
+    }
+    sel.value = st.roundIndex;
+
+    const round = st.rounds[st.roundIndex];
+    document.getElementById('qtext').textContent = round ? round.question : '';
+
+    renderFlow();
+    renderAnswers();
+    renderStrikes();
+    renderTeams();
+    renderRoundList();
+  }
+
+  function renderFlow() {
+    const banner = document.getElementById('phasebanner');
+    const hint = document.getElementById('stephint');
+    const ff = document.getElementById('flowfaceoff');
+    const sb = document.getElementById('stealbtns');
+    const pot = document.getElementById('potline');
+    const aw = document.getElementById('awardline');
+    const round = st.rounds[st.roundIndex];
+
+    ff.style.display = 'none';
+    sb.style.display = 'none';
+
+    if (st.phase === 'faceoff') {
+      banner.textContent = 'STAGE 1 — FACE-OFF';
+      hint.textContent = 'Pick whose guess it is, then tap Reveal on that answer. If a player had nothing on the board, tap their "missed" button.';
+      ff.style.display = 'block';
+
+      const g0 = document.getElementById('fog0'), g1 = document.getElementById('fog1');
+      g0.textContent = st.teams[0].name;
+      g1.textContent = st.teams[1].name;
+      document.getElementById('fom0').textContent = st.teams[0].name + ' missed';
+      document.getElementById('fom1').textContent = st.teams[1].name + ' missed';
+      updateFoButtons();
+
+      const p = st.faceoff.picks;
+      const label = (x) => {
+        if (x === null) return 'not picked yet';
+        if (x === -1) return 'MISSED — nothing on board';
+        const a = round.answers[x];
+        return '#' + (x + 1) + ' ' + a.text + ' (' + a.points + ')';
+      };
+      let res = st.teams[0].name + ': <b>' + label(p[0]) + '</b><br>' + st.teams[1].name + ': <b>' + label(p[1]) + '</b>';
+      const both = p[0] !== null && p[1] !== null;
+      const decided = st.faceoff.winner === 0 || st.faceoff.winner === 1;
+      const playBtn = document.getElementById('fpplay');
+      const passBtn = document.getElementById('fppass');
+      if (decided) {
+        const w = st.faceoff.winner;
+        if (st.faceoff.instant) {
+          res += '<br><br><b>' + st.teams[w].name + ' got the #1 answer — instant win! The other team does not answer.</b><br>Are they going to pass or play?';
+        } else {
+          res += '<br><br><b>' + st.teams[w].name + "'s answer placed higher!</b><br>Are they going to pass or play?";
+        }
+        playBtn.textContent = 'PLAY — ' + st.teams[w].name;
+        passBtn.textContent = 'PASS — ' + st.teams[1 - w].name + ' plays';
+        playBtn.onclick = () => act({ type: 'start_play', team: w });
+        passBtn.onclick = () => act({ type: 'start_play', team: 1 - w });
+        document.getElementById('foplaypick').style.display = 'flex';
+      } else if (both) {
+        res += '<br><br><b>Same rank — you decide. Which team is going to play?</b>';
+        playBtn.textContent = st.teams[0].name + ' plays';
+        passBtn.textContent = st.teams[1].name + ' plays';
+        playBtn.onclick = () => act({ type: 'start_play', team: 0 });
+        passBtn.onclick = () => act({ type: 'start_play', team: 1 });
+        document.getElementById('foplaypick').style.display = 'flex';
+      } else {
+        document.getElementById('foplaypick').style.display = 'none';
+      }
+      document.getElementById('foresult').innerHTML = res;
+      document.getElementById('foreset').style.display = (p[0] !== null || p[1] !== null) ? 'inline-block' : 'none';
+    } else if (st.phase === 'play' && st.activeTeam !== null) {
+      banner.textContent = 'STAGE 2 — ' + st.teams[st.activeTeam].name.toUpperCase() + ' IS PLAYING';
+      hint.textContent = 'Reveal each answer they get right to fill the bank. The 3rd strike automatically hands the steal to ' + st.teams[1 - st.activeTeam].name + '.';
+    } else if (st.phase === 'steal' && st.activeTeam !== null) {
+      banner.textContent = 'STAGE 3 — STEAL! ' + st.teams[st.activeTeam].name.toUpperCase() + ' — ONE GUESS';
+      hint.textContent = 'If their guess is on the board: Reveal it and they steal the whole bank. If not: tap Strike or STEAL FAILED.';
+      sb.style.display = 'flex';
+    } else if (st.phase === 'done') {
+      banner.textContent = 'ROUND DECIDED';
+      hint.textContent = 'Keep revealing the remaining answers — points are locked, these are for the audience only. Switch rounds when ready.';
+    }
+
+    pot.textContent = st.pot > 0 ? 'Bank: ' + st.pot + ' pts waiting for the winner of this round' : '';
+    aw.textContent = st.award || '';
+  }
+
+  function updateFoButtons() {
+    document.getElementById('fog0').className = foTeam === 0 ? 'gold' : 'ghost';
+    document.getElementById('fog1').className = foTeam === 1 ? 'gold' : 'ghost';
+  }
+
+  function pickFoTeam(t) {
+    foTeam = t;
+    updateFoButtons();
+    document.getElementById('fowarn').textContent = '';
+  }
+
+  function faceoffReveal(i) {
+    if (st.phase !== 'faceoff') {
+      act({ type: 'reveal', index: i });
+      return;
+    }
+    if (st.faceoff.winner === 0 || st.faceoff.winner === 1) {
+      document.getElementById('fowarn').textContent = 'Face-off decided! Choose PLAY or PASS to continue.';
+      return;
+    }
+    if (st.faceoff.picks[0] !== null && st.faceoff.picks[1] !== null) {
+      document.getElementById('fowarn').textContent = 'Both teams have answered — choose who plays or restart the face-off.';
+      return;
+    }
+    if (foTeam === null) {
+      document.getElementById('fowarn').textContent = 'You must first pick which team gave this answer!';
+      return;
+    }
+    act({ type: 'faceoff_reveal', index: i, team: foTeam });
+    foTeam = null;
+    updateFoButtons();
+    document.getElementById('fowarn').textContent = '';
+  }
+
+  function faceoffMiss(t) {
+    act({ type: 'faceoff_miss', team: t });
+  }
+
+  function renderAnswers() {
+    const round = st.rounds[st.roundIndex];
+    const ans = document.getElementById('answers');
+    ans.innerHTML = '';
+    (round ? round.answers : []).forEach((a, i) => {
+      const shown = st.revealed[i];
+      const div = document.createElement('div');
+      div.className = 'answer-row' + (shown ? ' shown' : '');
+      let tag = '';
+      const p = st.faceoff ? st.faceoff.picks : [null, null];
+      if (p[0] === i) tag = '<div class="tag">' + escapeHtml(st.teams[0].name) + '</div>';
+      else if (p[1] === i) tag = '<div class="tag">' + escapeHtml(st.teams[1].name) + '</div>';
+      const btn = shown
+        ? '<button class="ghost" onclick="act({type:\'hide\', index:' + i + '})">Hide</button>'
+        : '<button class="green" onclick="faceoffReveal(' + i + ')">Reveal</button>';
+      div.innerHTML =
+        '<div class="n">' + (i + 1) + '</div>' +
+        '<div class="atext">' + escapeHtml(a.text) + '</div>' +
+        '<div class="apts">' + a.points + '</div>' + tag + btn;
+      ans.appendChild(div);
+    });
+  }
+
+  function renderStrikes() {
+    document.getElementById('xcount').textContent = st.strikes + ' / 3';
+    const hint = document.getElementById('strikehint');
+    if (st.phase === 'play') hint.textContent = 'The 3rd strike hands the steal to ' + (st.activeTeam === null ? 'the other team' : st.teams[1 - st.activeTeam].name) + '.';
+    else if (st.phase === 'steal') hint.textContent = 'In the steal stage a strike means the steal failed.';
+    else hint.textContent = '';
+  }
+
+  function renderTeams() {
+    document.getElementById('sc0').textContent = st.teams[0].score;
+    document.getElementById('sc1').textContent = st.teams[1].score;
+    const t0 = document.getElementById('tn0'), t1 = document.getElementById('tn1');
+    if (t0 !== document.activeElement) t0.value = st.teams[0].name;
+    if (t1 !== document.activeElement) t1.value = st.teams[1].name;
+  }
+
+  function renderRoundList() {
+    const list = document.getElementById('roundlist');
+    list.innerHTML = st.rounds
+      .map((r, i) => '<button class="ghost" style="margin:2px" onclick="loadRoundForEdit(' + i + ')">' + (i + 1) + '. ' + escapeHtml(r.question.slice(0, 26)) + '</button>')
+      .join('');
+  }
+
+  function fillEditor(answers) {
+    const box = document.getElementById('eanswers');
+    box.innerHTML = '';
+    answers.forEach((a) => {
+      const div = document.createElement('div');
+      div.className = 'ea';
+      div.innerHTML =
+        '<input class="t" placeholder="Answer" value="' + escapeAttr(a.text) + '">' +
+        '<input class="p" type="number" min="0" value="' + a.points + '">';
+      box.appendChild(div);
+    });
+  }
+
+  function loadRoundForEdit(i) {
+    editIndex = i;
+    const r = st.rounds[i];
+    document.getElementById('editlabel').textContent = 'round ' + (i + 1);
+    document.getElementById('eq').value = r.question;
+    fillEditor(r.answers);
+  }
+
+  function newRound() {
+    editIndex = -1;
+    document.getElementById('editlabel').textContent = 'NEW round';
+    document.getElementById('eq').value = '';
+    fillEditor([{ text: '', points: 0 }, { text: '', points: 0 }, { text: '', points: 0 }]);
+  }
+
+  function addEditorAnswer() {
+    const box = document.getElementById('eanswers');
+    const div = document.createElement('div');
+    div.className = 'ea';
+    div.innerHTML = '<input class="t" placeholder="Answer"><input class="p" type="number" min="0" value="0">';
+    box.appendChild(div);
+  }
+
+  function saveRound() {
+    const question = document.getElementById('eq').value.trim();
+    const answers = Array.from(document.querySelectorAll('#eanswers .ea')).map((row) => ({
+      text: row.querySelector('.t').value,
+      points: parseInt(row.querySelector('.p').value, 10) || 0,
+    })).filter((a) => a.text.trim());
+    if (!question || !answers.length) { alert('Need a question and at least one answer.'); return; }
+    const rounds = JSON.parse(JSON.stringify(st.rounds));
+    const newRoundData = { question, answers };
+    if (editIndex >= 0) rounds[editIndex] = newRoundData;
+    else rounds.push(newRoundData);
+    act({ type: 'set_rounds', rounds });
+    editIndex = -1;
+    alert('Saved! Game resets to round 1.');
+  }
+
+  function deleteRound() {
+    if (editIndex < 0) { alert('Pick a round to delete first.'); return; }
+    if (!confirm('Delete round ' + (editIndex + 1) + '?')) return;
+    const rounds = JSON.parse(JSON.stringify(st.rounds));
+    rounds.splice(editIndex, 1);
+    if (rounds.length) act({ type: 'set_rounds', rounds });
+    editIndex = -1;
+  }
+
+  function escapeHtml(t) {
+    const d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+  }
+  function escapeAttr(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
+  function connect() {
+    const es = new EventSource('/events');
+    es.onopen = () => { statusEl.textContent = 'Connected — live sync active'; statusEl.className = 'on'; };
+    es.onerror = () => { statusEl.textContent = 'Reconnecting...'; statusEl.className = ''; };
+    es.onmessage = (e) => { st = JSON.parse(e.data); render(); };
+  }
+  connect();
+</script>
+</body>
+</html>

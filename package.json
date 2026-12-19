@@ -1,0 +1,12 @@
+{
+  "name": "family-feud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online Family Feud game — audience display + phone controller",
+  "engines": {
+    "node": ">=16"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

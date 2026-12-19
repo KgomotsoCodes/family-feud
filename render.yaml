@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: family-feud
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/state
+    envVars:
+      - key: HOST_PIN
+        sync: false
