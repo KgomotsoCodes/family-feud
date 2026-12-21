@@ -308,12 +308,12 @@ const GATE_HTML = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Family Feud — Host Login</title>
+<title>CousinsXmas 2026 — Host Login</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     font-family: 'Segoe UI', Arial, sans-serif;
-    background: radial-gradient(ellipse at center, #1a237e 0%, #0a0e3f 55%, #05071f 100%);
+    background: radial-gradient(ellipse at center, #1b5e20 0%, #0c3317 55%, #04140a 100%);
     color: #fff;
     display: flex;
     align-items: center;
@@ -321,23 +321,23 @@ const GATE_HTML = `<!DOCTYPE html>
     height: 100vh;
   }
   .box {
-    background: #1a2142;
-    border: 1px solid #2e3a70;
+    background: #122b18;
+    border: 1px solid #2e6b3a;
     border-radius: 14px;
     padding: 34px;
     width: min(360px, 90vw);
     text-align: center;
   }
   h1 { font-size: 20px; color: #ffd54f; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
-  p { font-size: 13px; color: #9fa8da; margin-bottom: 18px; }
+  p { font-size: 13px; color: #a5d6a7; margin-bottom: 18px; }
   input {
     width: 100%;
     padding: 12px;
     font-size: 18px;
     text-align: center;
     letter-spacing: 6px;
-    background: #0d1128;
-    border: 1px solid #2e3a70;
+    background: #0a1c0f;
+    border: 1px solid #2e6b3a;
     border-radius: 8px;
     color: #fff;
     margin-bottom: 12px;
@@ -502,7 +502,7 @@ function getLanIp() {
 server.listen(PORT, () => {
   const ip = getLanIp();
   console.log('');
-  console.log('  FAMILY FEUD server running!');
+  console.log('  COUSINSXMAS 2026 server running!');
   console.log('  ------------------------------------------------');
   console.log(`  Player display (this PC):   http://localhost:${PORT}/`);
   console.log(`  Your controller (this PC):  http://localhost:${PORT}/control`);

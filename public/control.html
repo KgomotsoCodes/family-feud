@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Family Feud — Controller</title>
+<title>CousinsXmas 2026 — Controller</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     font-family: 'Segoe UI', Arial, sans-serif;
-    background: #101528;
+    background: #0b1f11;
     color: #eee;
     padding: 12px;
     padding-bottom: 40px;
@@ -16,11 +16,11 @@
     margin: 0 auto;
   }
   h1 { font-size: 20px; color: #ffd54f; margin-bottom: 2px; }
-  #status { font-size: 12px; color: #9fa8da; margin-bottom: 12px; }
+  #status { font-size: 12px; color: #a5d6a7; margin-bottom: 12px; }
   #status.on { color: #7cf07c; }
   .card {
-    background: #1a2142;
-    border: 1px solid #2e3a70;
+    background: #122b18;
+    border: 1px solid #2e6b3a;
     border-radius: 10px;
     padding: 12px;
     margin-bottom: 12px;
@@ -29,7 +29,7 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 1px;
-    color: #7986cb;
+    color: #a5d6a7;
     margin-bottom: 10px;
   }
   button {
@@ -38,7 +38,7 @@
     padding: 10px 14px;
     border: none;
     border-radius: 8px;
-    background: #2e3a70;
+    background: #2e6b3a;
     color: #fff;
     cursor: pointer;
     touch-action: manipulation;
@@ -48,7 +48,7 @@
   button.green { background: #2e7d32; }
   button.red { background: #c62828; }
   button.blue { background: #1565c0; }
-  button.ghost { background: transparent; border: 1px solid #4a5aa8; color: #aab4e8; }
+  button.ghost { background: transparent; border: 1px solid #3a8a52; color: #b9dfc0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .qtext { font-size: 17px; font-weight: 700; color: #ffd54f; margin-bottom: 10px; }
   .answer-row {
@@ -56,21 +56,21 @@
     align-items: center;
     gap: 8px;
     padding: 7px 0;
-    border-bottom: 1px solid #242d5c;
+    border-bottom: 1px solid #1f4628;
   }
-  .answer-row .n { min-width: 26px; text-align: center; font-weight: 800; color: #7986cb; }
+  .answer-row .n { min-width: 26px; text-align: center; font-weight: 800; color: #a5d6a7; }
   .answer-row .atext { flex: 1; font-weight: 600; }
   .answer-row .apts { color: #ffd54f; font-weight: 800; min-width: 34px; text-align: right; }
-  .answer-row .tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: #2e3a70; color: #aab4e8; }
+  .answer-row .tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: #2e6b3a; color: #b9dfc0; }
   .answer-row.shown .atext { color: #7cf07c; }
   .answer-row button { padding: 8px 12px; font-size: 13px; }
   .teams2 { display: flex; gap: 10px; }
-  .teambox { flex: 1; background: #141a38; border-radius: 8px; padding: 10px; }
-  .teambox .tn { font-size: 12px; color: #9fa8da; margin-bottom: 4px; }
+  .teambox { flex: 1; background: #0f2415; border-radius: 8px; padding: 10px; }
+  .teambox .tn { font-size: 12px; color: #a5d6a7; margin-bottom: 4px; }
   .teambox input.tname-input {
     width: 100%;
-    background: #0d1128;
-    border: 1px solid #2e3a70;
+    background: #0a1c0f;
+    border: 1px solid #2e6b3a;
     color: #fff;
     padding: 6px 8px;
     border-radius: 6px;
@@ -89,30 +89,30 @@
     text-transform: uppercase;
     letter-spacing: 1px;
     color: #ffd54f;
-    background: #141a38;
-    border: 1px solid #2e3a70;
+    background: #0f2415;
+    border: 1px solid #2e6b3a;
     border-radius: 8px;
     padding: 10px;
     margin-bottom: 8px;
   }
-  #stephint { font-size: 13px; color: #c5cdf5; margin-bottom: 10px; }
+  #stephint { font-size: 13px; color: #c8e6c9; margin-bottom: 10px; }
   .picklabel { font-size: 13px; color: #9fa8da; margin-bottom: 6px; }
   .warn { color: #ff8a80; font-weight: 700; font-size: 13px; min-height: 18px; margin: 8px 0; }
-  .foresult { font-size: 13px; color: #c5cdf5; margin: 8px 0; }
+  .foresult { font-size: 13px; color: #c8e6c9; margin: 8px 0; }
   .foresult b { color: #ffd54f; }
   .potline { font-size: 15px; font-weight: 700; color: #7cf07c; margin: 8px 0; }
   #awardline { font-size: 15px; font-weight: 800; color: #7cf07c; margin-top: 8px; }
-  .editor-round { border-top: 1px dashed #2e3a70; padding-top: 10px; margin-top: 10px; }
+  .editor-round { border-top: 1px dashed #2e6b3a; padding-top: 10px; margin-top: 10px; }
   .ea { display: flex; gap: 6px; margin-bottom: 6px; }
   .ea input.t { flex: 1; }
   .ea input.p { width: 60px; }
   .del { color: #ff8a80; font-size: 12px; background: transparent; border: 1px solid #c62828; }
-  details summary { cursor: pointer; color: #7986cb; font-weight: 700; }
-  .muted { color: #6b76b3; font-size: 12px; margin-top: 6px; }
+  details summary { cursor: pointer; color: #a5d6a7; font-weight: 700; }
+  .muted { color: #7fa98c; font-size: 12px; margin-top: 6px; }
 </style>
 </head>
 <body>
-  <h1>Family Feud Controller</h1>
+  <h1>CousinsXmas 2026 Controller</h1>
   <div id="status">connecting...</div>
 
   <div class="card">

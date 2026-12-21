@@ -1,4 +1,4 @@
 @echo off
-title Family Feud Server
+title CousinsXmas 2026 Server
 node "%~dp0server.js"
 pause

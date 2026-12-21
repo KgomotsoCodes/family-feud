@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Family Feud — Display</title>
+<title>CousinsXmas 2026 — Display</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
   body {
     font-family: 'Segoe UI', Arial, sans-serif;
-    background: radial-gradient(ellipse at center, #1a237e 0%, #0a0e3f 55%, #05071f 100%);
+    background: radial-gradient(ellipse at center, #1b5e20 0%, #0c3317 55%, #04140a 100%);
     color: #fff;
     display: flex;
     flex-direction: column;
@@ -27,7 +27,7 @@
   }
   .team {
     flex: 1;
-    background: linear-gradient(180deg, #ff9800, #f57c00);
+    background: linear-gradient(180deg, #43a047, #1b5e20);
     border: 4px solid #ffd54f;
     border-radius: 14px;
     padding: 1.4vh 1.5vw;
@@ -66,8 +66,8 @@
   .question {
     width: 100%;
     max-width: 1600px;
-    background: linear-gradient(180deg, #3949ab, #1a237e);
-    border: 4px solid #7986cb;
+    background: linear-gradient(180deg, #c62828, #8e0000);
+    border: 4px solid #ffd54f;
     border-radius: 14px;
     text-align: center;
     padding: 1.6vh 2vw;
@@ -79,7 +79,7 @@
   .board {
     width: 100%;
     max-width: 1600px;
-    background: linear-gradient(180deg, #1e88e5, #0d47a1);
+    background: linear-gradient(180deg, #d32f2f, #7f0000);
     border: 8px solid #ffd54f;
     border-radius: 18px;
     padding: 1.6vh 1.8vw;
@@ -92,8 +92,8 @@
   .slot {
     display: flex;
     align-items: center;
-    background: linear-gradient(180deg, #1565c0, #0b3d91);
-    border: 3px solid #64b5f6;
+    background: linear-gradient(180deg, #b71c1c, #6a0000);
+    border: 3px solid #ef9a9a;
     border-radius: 10px;
     overflow: hidden;
     min-height: 6.5vh;
@@ -103,11 +103,11 @@
     min-width: 3.2vw;
     text-align: center;
     background: #ffd54f;
-    color: #0a0e3f;
+    color: #5c0000;
     font-weight: 900;
     font-size: clamp(16px, 2.2vw, 30px);
     padding: .8vh 0;
-    border-right: 3px solid #0b3d91;
+    border-right: 3px solid #5c0000;
     align-self: stretch;
     display: flex;
     align-items: center;
@@ -127,17 +127,17 @@
     font-size: clamp(16px, 2.4vw, 32px);
     font-weight: 900;
     color: #ffd54f;
-    border-left: 3px solid #64b5f6;
+    border-left: 3px solid #ef9a9a;
     align-self: stretch;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .slot.hidden .text { color: #64b5f6; }
-  .slot.hidden .pts { color: #64b5f6; }
+  .slot.hidden .text { color: #ef9a9a; }
+  .slot.hidden .pts { color: #ef9a9a; }
   .slot.revealed {
     animation: pop .45s ease;
-    background: linear-gradient(180deg, #2196f3, #1565c0);
+    background: linear-gradient(180deg, #e53935, #b71c1c);
   }
   @keyframes pop {
     0% { transform: scale(.92); }
@@ -198,7 +198,7 @@
   .footer {
     margin-top: 1.4vh;
     font-size: clamp(12px, 1.6vw, 18px);
-    color: #9fa8da;
+    color: #a5d6a7;
     letter-spacing: 2px;
     text-transform: uppercase;
   }
@@ -211,7 +211,7 @@
     <div class="team" id="team1"><div class="tname" id="tname1">Team 1</div><div class="tscore" id="tscore1">0</div></div>
     <div class="team" id="team2"><div class="tname" id="tname2">Team 2</div><div class="tscore" id="tscore2">0</div></div>
   </div>
-  <div class="center-title">Family Feud</div>
+  <div class="center-title">CousinsXmas 2026</div>
   <div class="question" id="question">Waiting for the host to start...</div>
   <div class="phasebar"><span id="phasetext"></span><span class="pot" id="pottext"></span></div>
   <div class="board" id="board"></div>
