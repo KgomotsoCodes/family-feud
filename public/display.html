@@ -271,7 +271,15 @@
     document.getElementById('pottext').textContent = s.pot > 0 ? ' • BANK: ' + s.pot + ' PTS' : '';
     document.getElementById('awardtext').textContent = s.award || '';
 
-    board.className = 'board' + (round.answers.length <= 5 ? ' single' : '');
+    const twoCol = round.answers.length > 5;
+    board.className = 'board' + (twoCol ? '' : ' single');
+    if (twoCol) {
+      board.style.gridAutoFlow = 'column';
+      board.style.gridTemplateRows = 'repeat(' + Math.ceil(round.answers.length / 2) + ', auto)';
+    } else {
+      board.style.gridAutoFlow = '';
+      board.style.gridTemplateRows = '';
+    }
     board.innerHTML = '';
     round.answers.forEach((ans, i) => {
       const shown = s.revealed[i];
