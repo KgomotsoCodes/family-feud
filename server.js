@@ -119,6 +119,78 @@ function createGame(db, name, setId) {
   return game;
 }
 
+// Sets built on first run by matching question text in questions.json
+const DEFAULT_SETS = [
+  {
+    name: 'CousinsXmas 2026',
+    questions: [
+      'Besides themselves name something people display as profile pictures',
+      'Name a place people make friends',
+      'Things you buy at a spaza shop',
+      "Name someone you lend money to knowing they won't pay you back",
+      'Tell me something you would say to someone that starts with the word good',
+      'My man bought me what?',
+    ],
+  },
+  {
+    name: 'Patzers Night',
+    questions: [
+      'Name a place people make friends',
+      'Things you buy at a spaza shop',
+      "Name someone you lend money to knowing they won't pay you back",
+      'Tell me something you would say to someone that starts with the word good',
+    ],
+  },
+  {
+    name: 'Friends 2022',
+    questions: [
+      'Tell me something people do just once per week',
+      'Name something that has to be Licked',
+      "Name something your wife thinks she does well but she doesn't",
+      'Name something you find in a room divider',
+      'Name an animal you would hate to be a trainer for in the circus',
+      'Name a color cars seldom come in',
+      'Very few people ___ their age',
+    ],
+  },
+  {
+    name: 'mdc22',
+    questions: [
+      'Good news is he is rich, the Bad new is ...',
+      'Best way to win back an old gf',
+      'Women choose this over a man',
+      'What part of a chicken do South Africans like to eat',
+      'Something women love that starts with a D',
+      'What do you have on your plate at a shisanyama',
+      'Name something you can Ride',
+    ],
+  },
+];
+
+function seedDb(questions) {
+  const db = { questions, sets: [], games: [] };
+  let created = 0;
+  for (const def of DEFAULT_SETS) {
+    const ids = def.questions
+      .map((t) => {
+        const q = questions.find((x) => x.question === t);
+        return q && q.id;
+      })
+      .filter(Boolean);
+    if (!ids.length) continue;
+    const set = { id: uid('s'), name: def.name, questionIds: ids };
+    db.sets.push(set);
+    createGame(db, def.name, set.id);
+    created++;
+  }
+  if (!created) {
+    const set = { id: uid('s'), name: 'CousinsXmas 2026', questionIds: questions.map((q) => q.id) };
+    db.sets.push(set);
+    createGame(db, 'CousinsXmas 2026', set.id);
+  }
+  return db;
+}
+
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
@@ -133,14 +205,7 @@ function loadDb() {
       questions.forEach((q) => (q.id = uid('q')));
     }
   } catch (e) {}
-  const db = { questions, sets: [], games: [] };
-  const set = {
-    id: uid('s'),
-    name: 'CousinsXmas 2026',
-    questionIds: questions.map((q) => q.id),
-  };
-  db.sets.push(set);
-  createGame(db, 'CousinsXmas 2026', set.id);
+  const db = seedDb(questions);
   saveDb(db);
   return db;
 }

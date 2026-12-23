@@ -710,5 +710,59 @@
         "points": 5
       }
     ]
+  },
+  {
+    "question": "Tell me something people do just once per week",
+    "answers": [
+      {
+        "text": "Church",
+        "points": 35
+      },
+      {
+        "text": "Shopping/Grocery",
+        "points": 25
+      },
+      {
+        "text": "Laundry",
+        "points": 12
+      },
+      {
+        "text": "Clean House",
+        "points": 6
+      },
+      {
+        "text": "Eat Out",
+        "points": 3
+      },
+      {
+        "text": "Their Partner",
+        "points": 3
+      }
+    ]
+  },
+  {
+    "question": "Name something that has to be Licked",
+    "answers": [
+      {
+        "text": "Lolipop/Stock Sweet",
+        "points": 33
+      },
+      {
+        "text": "Ice Cream",
+        "points": 32
+      },
+      {
+        "text": "Finger/Thumb",
+        "points": 11
+      },
+      {
+        "text": "Envelope",
+        "points": 10
+      },
+      {
+        "text": "Your Lips",
+        "points": 9
+      }
+    ]
   }
 ]
