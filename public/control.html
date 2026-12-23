@@ -18,6 +18,9 @@
   h1 { font-size: 20px; color: #ffd54f; margin-bottom: 2px; }
   #status { font-size: 12px; color: #a5d6a7; margin-bottom: 12px; }
   #status.on { color: #7cf07c; }
+  nav.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  nav.tabs button { flex: 1; }
+  nav.tabs button.on { background: #f57c00; }
   .card {
     background: #122b18;
     border: 1px solid #2e6b3a;
@@ -50,6 +53,14 @@
   button.blue { background: #1565c0; }
   button.ghost { background: transparent; border: 1px solid #3a8a52; color: #b9dfc0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input[type="text"] {
+    background: #0a1c0f;
+    border: 1px solid #2e6b3a;
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
   .qtext { font-size: 17px; font-weight: 700; color: #ffd54f; margin-bottom: 10px; }
   .answer-row {
     display: flex;
@@ -107,133 +118,450 @@
   .ea input.t { flex: 1; }
   .ea input.p { width: 60px; }
   .del { color: #ff8a80; font-size: 12px; background: transparent; border: 1px solid #c62828; }
-  details summary { cursor: pointer; color: #a5d6a7; font-weight: 700; }
   .muted { color: #7fa98c; font-size: 12px; margin-top: 6px; }
+  .liblist button { margin: 2px; font-size: 13px; max-width: 100%; text-align: left; }
+  .qcheck { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #1f4628; font-size: 14px; }
+  .qcheck input { width: 18px; height: 18px; }
+  .qcheck .meta { color: #7fa98c; font-size: 12px; }
+  .setbadge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 9px;
+    margin-left: 4px;
+    vertical-align: middle;
+    cursor: default;
+    white-space: nowrap;
+  }
+  .gamerow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #1f4628; flex-wrap: wrap; }
+  .gamerow .gname2 { font-weight: 800; font-size: 16px; color: #ffd54f; }
+  .gamerow .gmeta { color: #7fa98c; font-size: 12px; }
+  .gamerow .spacer { flex: 1; }
+  .empty { color: #9fa8da; font-size: 14px; padding: 10px 0; }
 </style>
 </head>
 <body>
   <h1>CousinsXmas 2026 Controller</h1>
   <div id="status">connecting...</div>
 
-  <div class="card">
-    <h2>Round</h2>
-    <div class="row">
-      <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex-1})">&#8592;</button>
-      <select id="roundsel" onchange="act({type:'set_round', index: parseInt(this.value,10)})"></select>
-      <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex+1})">&#8594;</button>
-    </div>
-    <div class="qtext" id="qtext" style="margin-top:10px"></div>
-  </div>
+  <nav class="tabs">
+    <button id="tab-play" class="gold" onclick="showTab('play')">Play</button>
+    <button id="tab-library" class="ghost" onclick="showTab('library')">Library</button>
+    <button id="tab-games" class="ghost" onclick="showTab('games')">Games</button>
+  </nav>
 
-  <div class="card">
-    <h2>Game state</h2>
-    <div class="phasebanner" id="phasebanner"></div>
-    <div id="stephint"></div>
-
-    <div id="flowfaceoff" style="display:none">
-      <div class="picklabel">Whose guess are you revealing?</div>
+  <!-- ============ PLAY TAB ============ -->
+  <div id="view-play">
+    <div class="card">
+      <h2>Game</h2>
       <div class="row">
-        <button class="ghost" id="fog0" onclick="pickFoTeam(0)">Team 1</button>
-        <button class="ghost" id="fog1" onclick="pickFoTeam(1)">Team 2</button>
-        <button class="ghost" id="fom0" onclick="act({type:'faceoff_miss', team:0})">T1 missed</button>
-        <button class="ghost" id="fom1" onclick="act({type:'faceoff_miss', team:1})">T2 missed</button>
+        <select id="gamesel" onchange="switchGame(this.value)"></select>
+        <button class="ghost" onclick="showTab('games')">+ New game</button>
       </div>
-      <div class="warn" id="fowarn"></div>
-      <div class="foresult" id="foresult"></div>
-      <div class="row" id="foplaypick" style="display:none">
-        <button class="gold" id="fpplay"></button>
-        <button class="blue" id="fppass"></button>
-      </div>
-      <button class="ghost" id="foreset" style="display:none;margin-top:8px" onclick="act({type:'faceoff_reset'})">Restart face-off</button>
+      <div class="empty" id="nogame" style="display:none">No game selected. Create one in the Games tab.</div>
     </div>
 
-    <div class="potline" id="potline"></div>
-    <div class="row" id="stealbtns" style="display:none">
-      <button class="red" onclick="act({type:'steal_fail'})">STEAL FAILED &mdash; points to other team</button>
-    </div>
-    <div id="awardline"></div>
-  </div>
-
-  <div class="card">
-    <h2>Answers &mdash; tap to reveal</h2>
-    <div id="answers"></div>
-  </div>
-
-  <div class="card">
-    <h2>Strikes</h2>
-    <div class="strike-btns">
-      <button class="red" onclick="act({type:'strike'})">&#10060; STRIKE</button>
-      <button class="ghost" onclick="act({type:'clear_strikes'})">Clear</button>
-      <span class="xcount" id="xcount">0 / 3</span>
-    </div>
-    <div id="strikehint"></div>
-  </div>
-
-  <div class="card">
-    <h2>Teams</h2>
-    <div class="teams2">
-      <div class="teambox">
-        <div class="tn">Team 1</div>
-        <input class="tname-input" id="tn0" placeholder="Team 1 name" onchange="act({type:'set_team_name', team:0, name:this.value})">
-        <div class="sc" id="sc0">0</div>
+    <div id="playui" style="display:none">
+      <div class="card">
+        <h2>Round</h2>
         <div class="row">
-          <button class="green" onclick="act({type:'award_revealed', team:0})">+Revealed</button>
-          <button onclick="act({type:'award', team:0, points:10})">+10</button>
-          <button onclick="act({type:'award', team:0, points:-10})">-10</button>
+          <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex-1})">&#8592;</button>
+          <select id="roundsel" onchange="act({type:'set_round', index: parseInt(this.value,10)})"></select>
+          <button class="ghost" onclick="act({type:'set_round', index: st.roundIndex+1})">&#8594;</button>
+          <button class="ghost" title="Reload questions from the set (resets scores)" onclick="if(confirm('Reload this game from its set? Scores and progress reset.')) act({type:'restart_from_set'})">Reload set</button>
+        </div>
+        <div class="qtext" id="qtext" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card">
+        <h2>Game state</h2>
+        <div class="phasebanner" id="phasebanner"></div>
+        <div id="stephint"></div>
+
+        <div id="flowfaceoff" style="display:none">
+          <div class="picklabel">Whose guess are you revealing?</div>
+          <div class="row">
+            <button class="ghost" id="fog0" onclick="pickFoTeam(0)">Team 1</button>
+            <button class="ghost" id="fog1" onclick="pickFoTeam(1)">Team 2</button>
+            <button class="ghost" id="fom0" onclick="act({type:'faceoff_miss', team:0})">T1 missed</button>
+            <button class="ghost" id="fom1" onclick="act({type:'faceoff_miss', team:1})">T2 missed</button>
+          </div>
+          <div class="warn" id="fowarn"></div>
+          <div class="foresult" id="foresult"></div>
+          <div class="row" id="foplaypick" style="display:none">
+            <button class="gold" id="fpplay"></button>
+            <button class="blue" id="fppass"></button>
+          </div>
+          <button class="ghost" id="foreset" style="display:none;margin-top:8px" onclick="act({type:'faceoff_reset'})">Restart face-off</button>
+        </div>
+
+        <div class="potline" id="potline"></div>
+        <div class="row" id="stealbtns" style="display:none">
+          <button class="red" onclick="act({type:'steal_fail'})">STEAL FAILED &mdash; points to other team</button>
+        </div>
+        <div id="awardline"></div>
+      </div>
+
+      <div class="card">
+        <h2>Answers &mdash; tap to reveal</h2>
+        <div id="answers"></div>
+      </div>
+
+      <div class="card">
+        <h2>Strikes</h2>
+        <div class="strike-btns">
+          <button class="red" onclick="act({type:'strike'})">&#10060; STRIKE</button>
+          <button class="ghost" onclick="act({type:'clear_strikes'})">Clear</button>
+          <span class="xcount" id="xcount">0 / 3</span>
+        </div>
+        <div id="strikehint"></div>
+      </div>
+
+      <div class="card">
+        <h2>Teams</h2>
+        <div class="teams2">
+          <div class="teambox">
+            <div class="tn">Team 1</div>
+            <input class="tname-input" id="tn0" placeholder="Team 1 name" onchange="act({type:'set_team_name', team:0, name:this.value})">
+            <div class="sc" id="sc0">0</div>
+            <div class="row">
+              <button class="green" onclick="act({type:'award_revealed', team:0})">+Revealed</button>
+              <button onclick="act({type:'award', team:0, points:10})">+10</button>
+              <button onclick="act({type:'award', team:0, points:-10})">-10</button>
+            </div>
+          </div>
+          <div class="teambox">
+            <div class="tn">Team 2</div>
+            <input class="tname-input" id="tn1" placeholder="Team 2 name" onchange="act({type:'set_team_name', team:1, name:this.value})">
+            <div class="sc" id="sc1">0</div>
+            <div class="row">
+              <button class="green" onclick="act({type:'award_revealed', team:1})">+Revealed</button>
+              <button onclick="act({type:'award', team:1, points:10})">+10</button>
+              <button onclick="act({type:'award', team:1, points:-10})">-10</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost" onclick="if(confirm('Reset both scores to 0?')) act({type:'reset_scores'})">Reset scores</button>
         </div>
       </div>
-      <div class="teambox">
-        <div class="tn">Team 2</div>
-        <input class="tname-input" id="tn1" placeholder="Team 2 name" onchange="act({type:'set_team_name', team:1, name:this.value})">
-        <div class="sc" id="sc1">0</div>
-        <div class="row">
-          <button class="green" onclick="act({type:'award_revealed', team:1})">+Revealed</button>
-          <button onclick="act({type:'award', team:1, points:10})">+10</button>
-          <button onclick="act({type:'award', team:1, points:-10})">-10</button>
-        </div>
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button class="ghost" onclick="if(confirm('Reset both scores to 0?')) act({type:'reset_scores'})">Reset scores</button>
     </div>
   </div>
 
-  <div class="card">
-    <details>
-      <summary>Manage rounds (questions &amp; answers)</summary>
-      <div class="muted">Changes are saved to questions.json and become the new game. Adding a round restarts at round 1.</div>
-      <div id="roundlist" style="margin:10px 0"></div>
+  <!-- ============ LIBRARY TAB ============ -->
+  <div id="view-library" style="display:none">
+    <div class="card">
+      <h2>Question bank</h2>
+      <div class="muted" style="margin-bottom:8px">All your questions live here. Building a set picks questions from this bank.</div>
+      <div class="liblist" id="qlist"></div>
       <div class="editor-round">
         <div class="muted">Editing: <span id="editlabel">-</span></div>
-        <input id="eq" placeholder="Question" style="width:100%; margin:8px 0">
+        <input type="text" id="eq" placeholder="Question" style="width:100%; margin:8px 0">
         <div id="eanswers"></div>
         <div class="row" style="margin-top:8px">
           <button class="ghost" onclick="addEditorAnswer()">+ answer row</button>
-          <button class="green" onclick="saveRound()">Save round</button>
-          <button class="gold" onclick="newRound()">New round</button>
-          <button class="del" onclick="deleteRound()">Delete round</button>
+          <button class="green" onclick="saveQuestion()">Save question</button>
+          <button class="gold" onclick="newQuestion()">New question</button>
+          <button class="del" onclick="deleteQuestion()">Delete</button>
         </div>
       </div>
-    </details>
+    </div>
+
+    <div class="card">
+      <h2>Game sets</h2>
+      <div class="muted" style="margin-bottom:8px">A set is the list of questions for one game, e.g. 5 picks for game night.</div>
+      <div class="liblist" id="setlist"></div>
+      <div class="editor-round">
+        <div class="muted">Editing: <span id="esetlabel">-</span></div>
+        <input type="text" id="esname" placeholder="Set name (e.g. Game Night 10)" style="width:100%; margin:8px 0">
+        <div id="eqchecks"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="green" onclick="saveSet()">Save set</button>
+          <button class="gold" onclick="newSet()">New set</button>
+          <button class="del" onclick="deleteSet()">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ GAMES TAB ============ -->
+  <div id="view-games" style="display:none">
+    <div class="card">
+      <h2>Create a game</h2>
+      <div class="row">
+        <input type="text" id="ngname" placeholder="Game name (e.g. Game Night 10)">
+        <select id="ngset"></select>
+        <button class="green" onclick="createGame()">Create</button>
+      </div>
+      <div class="muted">Each game runs on its own board with its own controller &mdash; several can be live at once.</div>
+    </div>
+    <div class="card">
+      <h2>Live games</h2>
+      <div id="gamelist"></div>
+    </div>
   </div>
 
 <script>
   let st = null;
+  let content = null;
+  let curGame = localStorage.getItem('curGame') || null;
   let foTeam = null;
-  let editIndex = -1;
+  let editQId = null;
+  let editSetId = null;
+  let es = null;
   const statusEl = document.getElementById('status');
 
   function act(a) {
+    if (!curGame) return;
     fetch('/api/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(a),
+      body: JSON.stringify({ game: curGame, action: a }),
     });
   }
 
+  function manage(path, body) {
+    return fetch('/api/manage/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
+  }
+
+  function loadContent() {
+    return fetch('/api/manage/content').then((r) => r.json()).then((c) => {
+      content = c;
+      if (curGame && !c.games.some((g) => g.id === curGame)) {
+        curGame = null;
+        localStorage.removeItem('curGame');
+        st = null;
+        disconnect();
+      }
+      if (!curGame && c.games.length) curGame = c.games[0].id;
+      if (curGame) localStorage.setItem('curGame', curGame);
+      renderMeta();
+    });
+  }
+
+  function showTab(t) {
+    ['play', 'library', 'games'].forEach((x) => {
+      document.getElementById('view-' + x).style.display = x === t ? 'block' : 'none';
+      document.getElementById('tab-' + x).className = x === t ? 'gold' : 'ghost';
+    });
+    if (t === 'library' || t === 'games') loadContent();
+  }
+
+  // ---------- tabs: games / sets meta ----------
+  function renderMeta() {
+    const sel = document.getElementById('gamesel');
+    const ngset = document.getElementById('ngset');
+    const games = content ? content.games : [];
+    sel.innerHTML = games.length
+      ? games.map((g) => '<option value="' + g.id + '">' + escapeHtml(g.name) + '</option>').join('')
+      : '<option value="">— no games —</option>';
+    if (curGame) sel.value = curGame;
+    ngset.innerHTML = (content ? content.sets : [])
+      .map((s) => '<option value="' + s.id + '">' + escapeHtml(s.name) + ' (' + s.questionIds.length + ')</option>')
+      .join('');
+    document.getElementById('nogame').style.display = curGame || games.length ? 'none' : 'block';
+    document.getElementById('playui').style.display = curGame ? 'block' : 'none';
+    renderGamesTab();
+    renderLibrary();
+    if (curGame && (!es || esGame !== curGame)) connect();
+  }
+
+  function renderGamesTab() {
+    const list = document.getElementById('gamelist');
+    const games = content ? content.games : [];
+    if (!games.length) {
+      list.innerHTML = '<div class="empty">No games yet — create one above.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    games.forEach((g) => {
+      const div = document.createElement('div');
+      div.className = 'gamerow';
+      div.innerHTML =
+        '<div><div class="gname2">' + escapeHtml(g.name) + '</div>' +
+        '<div class="gmeta">' + escapeHtml(g.setName || '') + ' &bull; ' + g.rounds + ' rounds &bull; ' + g.phase + '</div></div>' +
+        '<div class="spacer"></div>' +
+        '<button class="gold" onclick="switchGame(\'' + g.id + '\'); showTab(\'play\')">Control</button>' +
+        '<button class="ghost" onclick="if(confirm(\'Restart this game from its set? Scores and progress reset.\')) act({type:\'restart_from_set\'})">Restart</button>' +
+        '<button class="del" onclick="deleteGame(\'' + g.id + '\')">Delete</button>';
+      list.appendChild(div);
+    });
+  }
+
+  function createGame() {
+    const name = document.getElementById('ngname').value.trim();
+    const setId = document.getElementById('ngset').value;
+    if (!setId) { alert('Create a set in the Library tab first.'); return; }
+    manage('games', { name, setId }).then(({ ok, j }) => {
+      if (!ok) { alert(j.error || 'Could not create game.'); return; }
+      document.getElementById('ngname').value = '';
+      curGame = j.id;
+      localStorage.setItem('curGame', curGame);
+      loadContent().then(() => { showTab('play'); });
+    });
+  }
+
+  function deleteGame(id) {
+    if (!confirm('Delete this game? Its board disconnects and scores are lost.')) return;
+    manage('games/delete', { id }).then(() => loadContent());
+  }
+
+  // ---------- library: questions ----------
+  function renderLibrary() {
+    const qs = content ? content.questions : [];
+    const sets = content ? content.sets : [];
+    document.getElementById('qlist').innerHTML = qs
+      .map((q) => '<button class="ghost" style="margin:2px" onclick="loadQuestionForEdit(\'' + q.id + '\')">' + escapeHtml(q.question.slice(0, 30)) + ' <span style="color:#7fa98c">(' + q.answers.length + ')</span></button>')
+      .join('') || '<div class="empty">Bank is empty — add a question below.</div>';
+    document.getElementById('setlist').innerHTML = sets
+      .map((s) => '<button class="ghost" style="margin:2px" onclick="loadSetForEdit(\'' + s.id + '\')">' + escapeHtml(s.name) + ' <span style="color:#7fa98c">(' + s.questionIds.length + ')</span></button>')
+      .join('') || '<div class="empty">No sets yet — build one below.</div>';
+    renderSetChecks();
+  }
+
+  function fillEditor(answers) {
+    const box = document.getElementById('eanswers');
+    box.innerHTML = '';
+    answers.forEach((a) => {
+      const div = document.createElement('div');
+      div.className = 'ea';
+      div.innerHTML =
+        '<input class="t" placeholder="Answer" value="' + escapeAttr(a.text) + '">' +
+        '<input class="p" type="number" min="0" value="' + a.points + '">';
+      box.appendChild(div);
+    });
+  }
+
+  function loadQuestionForEdit(id) {
+    const q = content.questions.find((x) => x.id === id);
+    if (!q) return;
+    editQId = id;
+    document.getElementById('editlabel').textContent = q.question.slice(0, 40);
+    document.getElementById('eq').value = q.question;
+    fillEditor(q.answers);
+  }
+
+  function newQuestion() {
+    editQId = null;
+    document.getElementById('editlabel').textContent = 'NEW question';
+    document.getElementById('eq').value = '';
+    fillEditor([{ text: '', points: 0 }, { text: '', points: 0 }, { text: '', points: 0 }]);
+  }
+
+  function addEditorAnswer() {
+    const box = document.getElementById('eanswers');
+    const div = document.createElement('div');
+    div.className = 'ea';
+    div.innerHTML = '<input class="t" placeholder="Answer"><input class="p" type="number" min="0" value="0">';
+    box.appendChild(div);
+  }
+
+  function saveQuestion() {
+    const question = document.getElementById('eq').value.trim();
+    const answers = Array.from(document.querySelectorAll('#eanswers .ea')).map((row) => ({
+      text: row.querySelector('.t').value,
+      points: parseInt(row.querySelector('.p').value, 10) || 0,
+    })).filter((a) => a.text.trim());
+    if (!question || !answers.length) { alert('Need a question and at least one answer.'); return; }
+    manage('questions', { id: editQId, question, answers }).then(({ ok, j }) => {
+      if (!ok) { alert(j.error || 'Could not save.'); return; }
+      editQId = j.id;
+      loadContent().then(() => loadQuestionForEdit(j.id));
+    });
+  }
+
+  function deleteQuestion() {
+    if (!editQId) { alert('Pick a question to delete first.'); return; }
+    if (!confirm('Delete this question? It is removed from every set.')) return;
+    manage('questions/delete', { id: editQId }).then(() => { editQId = null; newQuestion(); loadContent(); });
+  }
+
+  // ---------- library: sets ----------
+  const BADGE_COLORS = [
+    ['#e91e63', '#fff'], ['#2196f3', '#fff'], ['#9c27b0', '#fff'], ['#ff9800', '#1a1a1a'],
+    ['#00bcd4', '#1a1a1a'], ['#cddc39', '#1a1a1a'], ['#f44336', '#fff'], ['#3f51b5', '#fff'],
+    ['#009688', '#fff'], ['#ffc107', '#1a1a1a'],
+  ];
+  function setInitials(name) {
+    const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z]+/).filter(Boolean);
+    return words.map((w) => w[0].toLowerCase()).join('').slice(0, 4) || '?';
+  }
+  function setBadge(set, colorIndex) {
+    const c = BADGE_COLORS[colorIndex % BADGE_COLORS.length];
+    return '<span class="setbadge" style="background:' + c[0] + ';color:' + c[1] + '" title="' + escapeAttr(set.name) + '">' +
+      escapeHtml(setInitials(set.name)) + '</span>';
+  }
+  function badgesForQuestion(qid) {
+    const sets = content ? content.sets : [];
+    return sets
+      .map((s, i) => ({ s: s, i: i }))
+      .filter((x) => x.s.questionIds.includes(qid))
+      .map((x) => setBadge(x.s, x.i))
+      .join('');
+  }
+  function renderSetChecks() {
+    const box = document.getElementById('eqchecks');
+    const qs = content ? content.questions : [];
+    const set = editSetId && content ? content.sets.find((s) => s.id === editSetId) : null;
+    box.innerHTML = '';
+    qs.forEach((q) => {
+      const div = document.createElement('div');
+      div.className = 'qcheck';
+      const checked = set && set.questionIds.includes(q.id) ? ' checked' : '';
+      const pts = q.answers.reduce((s, a) => s + a.points, 0);
+      div.innerHTML =
+        '<input type="checkbox" value="' + q.id + '"' + checked + '>' +
+        '<div style="flex:1">' + escapeHtml(q.question) + '</div>' +
+        '<div>' + badgesForQuestion(q.id) + '</div>' +
+        '<div class="meta">' + q.answers.length + ' ans &bull; ' + pts + ' pts</div>';
+      box.appendChild(div);
+    });
+    if (!qs.length) box.innerHTML = '<div class="empty">Add questions to the bank first.</div>';
+  }
+
+  function loadSetForEdit(id) {
+    const s = content.sets.find((x) => x.id === id);
+    if (!s) return;
+    editSetId = id;
+    document.getElementById('esetlabel').textContent = s.name;
+    document.getElementById('esname').value = s.name;
+    renderSetChecks();
+  }
+
+  function newSet() {
+    editSetId = null;
+    document.getElementById('esetlabel').textContent = 'NEW set';
+    document.getElementById('esname').value = '';
+    renderSetChecks();
+  }
+
+  function saveSet() {
+    const name = document.getElementById('esname').value.trim();
+    const questionIds = Array.from(document.querySelectorAll('#eqchecks input:checked')).map((c) => c.value);
+    if (!name) { alert('Give the set a name.'); return; }
+    if (!questionIds.length) { alert('Tick at least one question.'); return; }
+    manage('sets', { id: editSetId, name, questionIds }).then(({ ok, j }) => {
+      if (!ok) { alert(j.error || 'Could not save.'); return; }
+      editSetId = j.id;
+      loadContent().then(() => loadSetForEdit(j.id));
+    });
+  }
+
+  function deleteSet() {
+    if (!editSetId) { alert('Pick a set to delete first.'); return; }
+    if (!confirm('Delete this set? Games already created from it keep their questions.')) return;
+    manage('sets/delete', { id: editSetId }).then(() => { editSetId = null; newSet(); loadContent(); });
+  }
+
+  // ---------- live game rendering (unchanged rules) ----------
   function render() {
     if (!st) return;
-    statusEl.textContent = 'Connected — live sync active';
+    statusEl.textContent = 'Connected — ' + (st.gameName || '') + ' — live sync active';
     statusEl.className = 'on';
 
     const sel = document.getElementById('roundsel');
@@ -249,7 +577,6 @@
     renderAnswers();
     renderStrikes();
     renderTeams();
-    renderRoundList();
   }
 
   function renderFlow() {
@@ -362,10 +689,6 @@
     document.getElementById('fowarn').textContent = '';
   }
 
-  function faceoffMiss(t) {
-    act({ type: 'faceoff_miss', team: t });
-  }
-
   function renderAnswers() {
     const round = st.rounds[st.roundIndex];
     const ans = document.getElementById('answers');
@@ -405,74 +728,6 @@
     if (t1 !== document.activeElement) t1.value = st.teams[1].name;
   }
 
-  function renderRoundList() {
-    const list = document.getElementById('roundlist');
-    list.innerHTML = st.rounds
-      .map((r, i) => '<button class="ghost" style="margin:2px" onclick="loadRoundForEdit(' + i + ')">' + (i + 1) + '. ' + escapeHtml(r.question.slice(0, 26)) + '</button>')
-      .join('');
-  }
-
-  function fillEditor(answers) {
-    const box = document.getElementById('eanswers');
-    box.innerHTML = '';
-    answers.forEach((a) => {
-      const div = document.createElement('div');
-      div.className = 'ea';
-      div.innerHTML =
-        '<input class="t" placeholder="Answer" value="' + escapeAttr(a.text) + '">' +
-        '<input class="p" type="number" min="0" value="' + a.points + '">';
-      box.appendChild(div);
-    });
-  }
-
-  function loadRoundForEdit(i) {
-    editIndex = i;
-    const r = st.rounds[i];
-    document.getElementById('editlabel').textContent = 'round ' + (i + 1);
-    document.getElementById('eq').value = r.question;
-    fillEditor(r.answers);
-  }
-
-  function newRound() {
-    editIndex = -1;
-    document.getElementById('editlabel').textContent = 'NEW round';
-    document.getElementById('eq').value = '';
-    fillEditor([{ text: '', points: 0 }, { text: '', points: 0 }, { text: '', points: 0 }]);
-  }
-
-  function addEditorAnswer() {
-    const box = document.getElementById('eanswers');
-    const div = document.createElement('div');
-    div.className = 'ea';
-    div.innerHTML = '<input class="t" placeholder="Answer"><input class="p" type="number" min="0" value="0">';
-    box.appendChild(div);
-  }
-
-  function saveRound() {
-    const question = document.getElementById('eq').value.trim();
-    const answers = Array.from(document.querySelectorAll('#eanswers .ea')).map((row) => ({
-      text: row.querySelector('.t').value,
-      points: parseInt(row.querySelector('.p').value, 10) || 0,
-    })).filter((a) => a.text.trim());
-    if (!question || !answers.length) { alert('Need a question and at least one answer.'); return; }
-    const rounds = JSON.parse(JSON.stringify(st.rounds));
-    const newRoundData = { question, answers };
-    if (editIndex >= 0) rounds[editIndex] = newRoundData;
-    else rounds.push(newRoundData);
-    act({ type: 'set_rounds', rounds });
-    editIndex = -1;
-    alert('Saved! Game resets to round 1.');
-  }
-
-  function deleteRound() {
-    if (editIndex < 0) { alert('Pick a round to delete first.'); return; }
-    if (!confirm('Delete round ' + (editIndex + 1) + '?')) return;
-    const rounds = JSON.parse(JSON.stringify(st.rounds));
-    rounds.splice(editIndex, 1);
-    if (rounds.length) act({ type: 'set_rounds', rounds });
-    editIndex = -1;
-  }
-
   function escapeHtml(t) {
     const d = document.createElement('div');
     d.textContent = t;
@@ -482,13 +737,43 @@
     return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
+  // ---------- live connection ----------
+  let esGame = null;
+  function disconnect() {
+    if (es) { try { es.close(); } catch (e) {} }
+    es = null;
+    esGame = null;
+    st = null;
+    statusEl.textContent = 'connecting...';
+    statusEl.className = '';
+  }
+
   function connect() {
-    const es = new EventSource('/events');
-    es.onopen = () => { statusEl.textContent = 'Connected — live sync active'; statusEl.className = 'on'; };
-    es.onerror = () => { statusEl.textContent = 'Reconnecting...'; statusEl.className = ''; };
+    disconnect();
+    esGame = curGame;
+    es = new EventSource('/events?game=' + encodeURIComponent(curGame));
+    es.onerror = () => {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = '';
+      fetch('/api/state?game=' + encodeURIComponent(curGame)).then((r) => {
+        if (r.status === 404) {
+          curGame = null;
+          localStorage.removeItem('curGame');
+          loadContent();
+        }
+      }).catch(() => {});
+    };
     es.onmessage = (e) => { st = JSON.parse(e.data); render(); };
   }
-  connect();
+
+  function switchGame(id) {
+    if (!id) return;
+    curGame = id;
+    localStorage.setItem('curGame', curGame);
+    renderMeta();
+  }
+
+  loadContent();
 </script>
 </body>
 </html>

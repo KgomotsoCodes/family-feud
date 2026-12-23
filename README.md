@@ -3,8 +3,22 @@
 Live game board for family game nights. One screen shows the answers board,
 you control the game from your phone or another browser tab.
 
-- **Display** (audience / projector): `/`
+- **Display** (audience / projector): `/` — shows a game chooser if several games are live
 - **Controller** (host only, PIN-protected): `/control`
+
+## Multiple games at once
+
+The server can run several games simultaneously (e.g. *CousinsMas 2026*,
+*Game Night 10*, *Book Club Trivia*). Each game gets its own board, its own
+controller and its own live sync:
+
+1. Controller → **Library** tab: build your **question bank** (questions + answers).
+2. Controller → **Library** tab: group questions into a **set** (e.g. any 5 of 30).
+3. Controller → **Games** tab: create a **game** from a set and hit *Control*.
+4. Open `/` on the display and tap the game to show. Add `?game=<id>` to the
+   URL to link a screen straight to one game.
+
+Everything (questions, sets, live game state) is stored in `data.json`.
 
 ## Run locally
 
@@ -72,10 +86,10 @@ The service redeploys automatically.
 - **Sleep**: after 15 minutes with nobody connected, the service sleeps.
   The next visit takes ~30–60 seconds to wake up. The display reconnects
   automatically — just refresh if it looks stuck.
-- **Question edits are temporary**: rounds edited in the controller save to
-  `questions.json` on the server's disk, but Render's free disk resets on
-  every restart/redeploy. To make questions permanent, edit
-  `questions.json` in the repo and push.
+- **Edits are temporary**: questions, sets and game state save to `data.json`
+  on the server's disk, but Render's free disk resets on every
+  restart/redeploy. To keep content permanent, edit `data.json` (or seed
+  `questions.json`, which is imported on first run) in the repo and push.
 - **Display stays public**: anyone with the URL can *watch*. Only the PIN
   holders can *control*.
 

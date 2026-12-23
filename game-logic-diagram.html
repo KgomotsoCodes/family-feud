@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Family Feud — Game Logic Diagram</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0c3317; color: #eee; margin: 0; padding: 24px; }
+  h1 { color: #ffd54f; font-size: 22px; text-transform: uppercase; letter-spacing: 1px; }
+  h2 { color: #ffd54f; font-size: 17px; margin-top: 40px; }
+  p.note { color: #a5d6a7; font-size: 13px; max-width: 900px; }
+  .diagram { background: #fff; border-radius: 12px; padding: 16px; max-width: 1100px; }
+  ul.gaps { max-width: 900px; font-size: 14px; line-height: 1.6; }
+  ul.gaps li { margin-bottom: 8px; }
+  code { background: #122b18; padding: 1px 5px; border-radius: 4px; color: #ffd54f; }
+  .legend span { display: inline-block; margin-right: 18px; font-size: 13px; }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; }
+  .ok { background: #1b5e20; border: 1px solid #66bb6a; }
+  .warn { background: #fff3cd; border: 1px solid #8a6d3b; color: #333; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default', flowchart: { curve: 'basis' } });</script>
+</head>
+<body>
+<h1>CousinsXmas 2026 — Game Logic</h1>
+<p class="note">Faithful map of <code>server.js</code> state machine. Green chips = implemented as coded.
+Amber chips = edge cases / possible gaps worth reviewing. <code>action</code> names are the controller actions sent to <code>/api/action</code>.</p>
+<div class="legend">
+  <span><span class="chip ok">implemented</span></span>
+  <span><span class="chip warn">possible gap / decision needed</span></span>
+</div>
+
+<h2>1. Round state machine (the core loop)</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+    START(["set_round — new round loaded<br>revealed / scored / pot / strikes reset"]) --> FO
+
+    subgraph FACEOFF ["PHASE: faceoff"]
+        FO["Face-off begins<br>faceoff.picks = null, null<br>winner = null"] -->|"<code>faceoff_reveal</code> team picks answer"| RV{"Is it the No.1 answer?<br>points >= max points"}
+        RV -->|"Yes — INSTANT WIN<br>instant = true"| WIN["Winner = picking team"]
+        RV -->|No| WAIT["Wait for team 2<br>(pick or miss)"]
+        WAIT -->|"<code>faceoff_miss</code><br>pick = -1"| DEC
+        WAIT -->|"faceoff_reveal by team 2"| RV2{"No.1 answer?"}
+        RV2 -->|"Yes — instant win"| WIN
+        RV2 -->|No| DEC["decideFaceoff:<br>compare both picks' points"]
+        DEC -->|"pts team0 > pts team1"| W0["Winner = Team 1"]
+        DEC -->|"pts team1 > pts team0"| W1["Winner = Team 2"]
+        DEC -->|"TIE"| TIE["⚠ Winner = null<br>no tie-breaker flow exists —<br>host just starts play manually"]
+    end
+
+    WIN --> SP
+    W0 --> SP
+    W1 --> SP
+    TIE --> SP
+
+    SP["<code>start_play</code> team<br>• already-revealed unscored answers swept into pot<br>• activeTeam = team, strikes = 0<br>⚠ no guard: any team can be started,<br>even skipping the face-off entirely"] --> PLAY
+
+    subgraph PLAYPH ["PHASE: play"]
+        PLAY["Active team guesses"] -->|"<code>reveal</code> answer"| ADDPOT["pot += points<br>answer marked scored"]
+        ADDPOT --> ALL{"All answers<br>revealed?"}
+        ALL -->|Yes| BANK["allocatePot → activeTeam<br>PHASE: done"]
+        ALL -->|No| PLAY
+        PLAY -->|"<code>strike</code>"| ST{"strikes >= 3?"}
+        ST -->|No| PLAY
+        ST -->|Yes → 3 STRIKES| STEAL["PHASE: steal<br>activeTeam flips to other team<br>strikes = 0"]
+    end
+
+    subgraph STEALPH ["PHASE: steal"]
+        STEAL -->|"<code>reveal</code> — steal correct"| SBANK["ENTIRE pot → stealing team<br>PHASE: done<br>(round ends on first hit)"]
+        STEAL -->|"<code>strike</code> — steal misses"| SFAIL["Pot → original team<br>PHASE: done"]
+        STEAL -->|"<code>steal_fail</code>"| SFAIL
+    end
+
+    BANK --> DN["PHASE: done<br>award banner shown"]
+    SBANK --> DN
+    SFAIL --> DN
+
+    subgraph DONEPH ["PHASE: done"]
+        DN -->|"<code>reveal</code> leftovers"| DNR["Reveals for audience,<br>NO scoring in this phase"]
+        DN -->|"<code>award</code> / <code>award_revealed</code>"| ADJ["Manual score adjustment"]
+    end
+
+    DNR --> NEXT
+    ADJ --> NEXT
+    NEXT(["set_round — next round"]) --> START
+
+    classDef warn fill:#fff3cd,stroke:#8a6d3b,color:#333;
+    class TIE,SP warn;
+</pre>
+</div>
+
+<h2>2. Host actions available in ANY phase</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    HOST(["Host controller"]) --> SAT["<code>set_active_team</code><br>force play/pass swap anytime"]
+    HOST --> CS["<code>clear_strikes</code>"]
+    HOST --> HID["<code>hide</code> answer<br>⚠ un-reveals but does NOT<br>un-score or refund the pot"]
+    HOST --> RS["<code>reset_scores</code> / <code>set_team_name</code>"]
+    HOST --> AW["<code>award</code> points manually"]
+    HOST --> SR["<code>set_rounds</code><br>replaces all rounds + saves<br>questions.json, resets to round 0"]
+    HOST --> FR["<code>faceoff_reset</code><br>⚠ only works while still in faceoff phase"]
+
+    classDef warn fill:#fff3cd,stroke:#8a6d3b,color:#333;
+    class HID,FR warn;
+</pre>
+</div>
+
+<h2>3. Possible gaps I spotted while mapping the code</h2>
+<ul class="gaps">
+  <li><b>Face-off tie</b> — <code>decideFaceoff()</code> (server.js:280) sets winner to <code>null</code> on a tie. There is no sudden-death / re-pick branch; the only exit is the host tapping <i>start play</i> for a team of their choice.</li>
+  <li><b>start_play ignores the face-off</b> — <code>start_play</code> (server.js:173) never checks <code>faceoff.winner</code>. The host can start play without a face-off or hand control to the team that lost. Flexibility vs. bug — your call.</li>
+  <li><b>Strike during face-off</b> — the <code>strike</code> action (server.js:192) still counts up to 3 in the face-off phase but triggers nothing (the steal branch requires <code>phase === 'play'</code>). Harmless but invisible on the board.</li>
+  <li><b>hide doesn't undo scoring</b> — <code>hide</code> (server.js:132) flips the reveal flag only. If an answer was already scored into the pot, hiding it keeps the points banked.</li>
+  <li><b>Null active team drops the pot</b> — <code>allocatePot(null)</code> (server.js:267) silently zeroes the pot with no award if the active team was never set (e.g. host forces <code>set_active_team null</code> then a steal resolves).</li>
+  <li><b>Steal reveal ends the round instantly</b> — first <code>reveal</code> in steal phase banks the whole pot and jumps to done (server.js:122-127). Remaining answers must be revealed manually afterwards with zero scoring.</li>
+  <li><b>No game-over</b> — there is no end-of-match branch: no "all rounds played" detection, no final winner screen. Moving on is always a manual <code>set_round</code>.</li>
+  <li><b>Play/Pass</b> — README mentions "winner plays or passes" but there is no pass action; the host emulates it with <code>set_active_team</code> / <code>start_play</code>.</li>
+</ul>
+
+</body>
+</html>

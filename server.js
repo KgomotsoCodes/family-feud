@@ -4,23 +4,23 @@ const path = require('path');
 const os = require('os');
 
 const PORT = process.env.PORT || 3000;
-const QUESTIONS_FILE = path.join(__dirname, 'questions.json');
+const DATA_FILE = path.join(__dirname, 'data.json');
+const LEGACY_QUESTIONS_FILE = path.join(__dirname, 'questions.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const HOST_PIN = process.env.HOST_PIN || '';
 
-let rounds = loadRounds();
+// ---------------------------------------------------------------------------
+// Data: questions bank, game sets, live games
+// ---------------------------------------------------------------------------
 
-function loadRounds() {
-  try {
-    const data = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
-    if (Array.isArray(data) && data.length) return data;
-  } catch (e) {}
-  return defaultRounds();
+function uid(prefix) {
+  return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-function defaultRounds() {
+function defaultQuestions() {
   return [
     {
+      id: uid('q'),
       question: 'Name something you might find in a refrigerator',
       answers: [
         { text: 'Milk', points: 32 },
@@ -32,6 +32,7 @@ function defaultRounds() {
       ],
     },
     {
+      id: uid('q'),
       question: 'Name a reason someone might be late for work',
       answers: [
         { text: 'Traffic', points: 41 },
@@ -42,6 +43,7 @@ function defaultRounds() {
       ],
     },
     {
+      id: uid('q'),
       question: 'Name something people do before going to bed',
       answers: [
         { text: 'Brush teeth', points: 45 },
@@ -54,231 +56,320 @@ function defaultRounds() {
   ];
 }
 
-const state = {
-  roundIndex: 0,
-  revealed: (rounds[0] ? rounds[0].answers : []).map(() => false),
-  scored: (rounds[0] ? rounds[0].answers : []).map(() => false),
-  phase: 'faceoff',
-  pot: 0,
-  faceoff: { picks: [null, null], winner: null, instant: false },
-  activeTeam: null,
-  award: '',
-  strikes: 0,
-  teams: [
-    { name: 'Team 1', score: 0 },
-    { name: 'Team 2', score: 0 },
-  ],
-  rounds,
-};
+function sanitizeQuestion(input) {
+  return {
+    id: input.id || null,
+    question: String(input.question || '').trim().slice(0, 200),
+    answers: (Array.isArray(input.answers) ? input.answers : [])
+      .filter((x) => x && x.text)
+      .slice(0, 8)
+      .map((x) => ({
+        text: String(x.text).trim().slice(0, 40),
+        points: Math.max(0, parseInt(x.points, 10) || 0),
+      })),
+  };
+}
 
-let sseClients = [];
+function sanitizeSet(input, db) {
+  return {
+    id: input.id || null,
+    name: String(input.name || '').trim().slice(0, 60),
+    questionIds: (Array.isArray(input.questionIds) ? input.questionIds : [])
+      .filter((qid) => db.questions.some((q) => q.id === qid)),
+  };
+}
 
-function broadcast() {
-  const payload = `data: ${JSON.stringify(state)}\n\n`;
-  sseClients = sseClients.filter((res) => {
-    try {
-      res.write(payload);
-      return true;
-    } catch (e) {
-      return false;
+function freshState(rounds) {
+  return {
+    rounds,
+    roundIndex: 0,
+    revealed: (rounds[0] ? rounds[0].answers : []).map(() => false),
+    scored: (rounds[0] ? rounds[0].answers : []).map(() => false),
+    phase: 'faceoff',
+    pot: 0,
+    faceoff: { picks: [null, null], winner: null, instant: false },
+    activeTeam: null,
+    award: '',
+    strikes: 0,
+    teams: [
+      { name: 'Team 1', score: 0 },
+      { name: 'Team 2', score: 0 },
+    ],
+  };
+}
+
+function snapshotRounds(db, set) {
+  return set.questionIds
+    .map((qid) => db.questions.find((q) => q.id === qid))
+    .filter(Boolean)
+    .map((q) => ({ question: q.question, answers: q.answers.map((a) => ({ text: a.text, points: a.points })) }));
+}
+
+function createGame(db, name, setId) {
+  const set = db.sets.find((s) => s.id === setId);
+  if (!set) return null;
+  const game = {
+    id: uid('g'),
+    name: String(name || '').trim().slice(0, 60) || set.name,
+    setId: set.id,
+    createdAt: Date.now(),
+    state: freshState(snapshotRounds(db, set)),
+  };
+  db.games.push(game);
+  return game;
+}
+
+function loadDb() {
+  try {
+    const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (data && Array.isArray(data.questions) && Array.isArray(data.sets) && Array.isArray(data.games)) return data;
+  } catch (e) {}
+  // First run: try to import the legacy questions.json, otherwise seed defaults
+  let questions = defaultQuestions();
+  try {
+    const legacy = JSON.parse(fs.readFileSync(LEGACY_QUESTIONS_FILE, 'utf8'));
+    if (Array.isArray(legacy) && legacy.length) {
+      questions = legacy.map((r) => sanitizeQuestion(r));
+      questions.forEach((q) => (q.id = uid('q')));
     }
+  } catch (e) {}
+  const db = { questions, sets: [], games: [] };
+  const set = {
+    id: uid('s'),
+    name: 'CousinsXmas 2026',
+    questionIds: questions.map((q) => q.id),
+  };
+  db.sets.push(set);
+  createGame(db, 'CousinsXmas 2026', set.id);
+  saveDb(db);
+  return db;
+}
+
+function saveDb(db) {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  } catch (e) {}
+}
+
+let db = loadDb();
+
+// ---------------------------------------------------------------------------
+// Per-game SSE
+// ---------------------------------------------------------------------------
+
+const sseByGame = new Map(); // gameId -> [res]
+
+function publicState(game) {
+  return Object.assign({ gameId: game.id, gameName: game.name }, game.state);
+}
+
+function broadcastGame(gameId) {
+  const game = db.games.find((g) => g.id === gameId);
+  if (!game) return;
+  const payload = `data: ${JSON.stringify(publicState(game))}\n\n`;
+  const list = sseByGame.get(gameId) || [];
+  sseByGame.set(
+    gameId,
+    list.filter((res) => {
+      try {
+        res.write(payload);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    })
+  );
+}
+
+function dropGameClients(gameId) {
+  const list = sseByGame.get(gameId) || [];
+  list.forEach((res) => {
+    try {
+      res.end();
+    } catch (e) {}
   });
+  sseByGame.delete(gameId);
 }
 
-function currentRound() {
-  return state.rounds[state.roundIndex];
+// ---------------------------------------------------------------------------
+// Game actions (same rules as before, now scoped to one game)
+// ---------------------------------------------------------------------------
+
+function currentRound(st) {
+  return st.rounds[st.roundIndex];
 }
 
-function handleAction(a) {
+function awardTeam(st, teamIndex, points) {
+  const team = st.teams[teamIndex];
+  if (team) team.score = Math.max(0, team.score + points);
+}
+
+function allocatePot(st, teamIndex) {
+  const pts = st.pot;
+  if ((teamIndex === 0 || teamIndex === 1) && pts > 0) {
+    st.teams[teamIndex].score += pts;
+    st.award = st.teams[teamIndex].name + ' banks ' + pts + ' points!';
+  }
+  st.pot = 0;
+}
+
+function decideFaceoff(st) {
+  const p = st.faceoff.picks;
+  if (p[0] === null || p[1] === null) return;
+  const round = currentRound(st);
+  const pts = p.map((i) => (i === null || i === -1 || !round.answers[i] ? 0 : round.answers[i].points));
+  st.faceoff.winner = pts[0] > pts[1] ? 0 : pts[1] > pts[0] ? 1 : null;
+}
+
+function handleAction(st, a) {
   if (!a || !a.type) return;
   switch (a.type) {
     case 'set_round': {
-      const r = state.rounds[a.index];
+      const r = st.rounds[a.index];
       if (r) {
-        state.roundIndex = a.index;
-        state.revealed = r.answers.map(() => false);
-        state.scored = r.answers.map(() => false);
-        state.phase = 'faceoff';
-        state.pot = 0;
-        state.faceoff = { picks: [null, null], winner: null, instant: false };
-        state.activeTeam = null;
-        state.award = '';
-        state.strikes = 0;
+        st.roundIndex = a.index;
+        st.revealed = r.answers.map(() => false);
+        st.scored = r.answers.map(() => false);
+        st.phase = 'faceoff';
+        st.pot = 0;
+        st.faceoff = { picks: [null, null], winner: null, instant: false };
+        st.activeTeam = null;
+        st.award = '';
+        st.strikes = 0;
       }
       break;
     }
     case 'reveal': {
-      if (state.revealed[a.index] === false) {
-        state.revealed[a.index] = true;
-        const ans = currentRound().answers[a.index];
-        if (ans && !state.scored[a.index]) {
-          if (state.phase === 'play') {
-            state.pot += ans.points;
-            state.scored[a.index] = true;
-            if (state.revealed.every(Boolean)) {
-              allocatePot(state.activeTeam);
-              state.phase = 'done';
+      if (st.revealed[a.index] === false) {
+        st.revealed[a.index] = true;
+        const ans = currentRound(st).answers[a.index];
+        if (ans && !st.scored[a.index]) {
+          if (st.phase === 'play') {
+            st.pot += ans.points;
+            st.scored[a.index] = true;
+            if (st.revealed.every(Boolean)) {
+              allocatePot(st, st.activeTeam);
+              st.phase = 'done';
             }
-          } else if (state.phase === 'steal') {
-            state.pot += ans.points;
-            state.scored[a.index] = true;
-            allocatePot(state.activeTeam);
-            state.phase = 'done';
+          } else if (st.phase === 'steal') {
+            st.pot += ans.points;
+            st.scored[a.index] = true;
+            allocatePot(st, st.activeTeam);
+            st.phase = 'done';
           }
         }
       }
       break;
     }
     case 'hide':
-      if (typeof state.revealed[a.index] === 'boolean') state.revealed[a.index] = false;
+      if (typeof st.revealed[a.index] === 'boolean') st.revealed[a.index] = false;
       break;
     case 'faceoff_reveal': {
-      if (state.phase !== 'faceoff') break;
-      if (state.faceoff.winner !== null) break;
-      if (state.faceoff.picks[0] !== null && state.faceoff.picks[1] !== null) break;
-      if (state.revealed[a.index] === false) {
-        state.revealed[a.index] = true;
+      if (st.phase !== 'faceoff') break;
+      if (st.faceoff.winner !== null) break;
+      if (st.faceoff.picks[0] !== null && st.faceoff.picks[1] !== null) break;
+      if (st.revealed[a.index] === false) {
+        st.revealed[a.index] = true;
         if (a.team === 0 || a.team === 1) {
-          state.faceoff.picks[a.team] = a.index;
-          const ans = currentRound().answers[a.index];
-          const maxPts = Math.max(0, ...currentRound().answers.map((x) => x.points));
+          st.faceoff.picks[a.team] = a.index;
+          const ans = currentRound(st).answers[a.index];
+          const maxPts = Math.max(0, ...currentRound(st).answers.map((x) => x.points));
           if (ans && maxPts > 0 && ans.points >= maxPts) {
-            state.faceoff.winner = a.team;
-            state.faceoff.instant = true;
+            st.faceoff.winner = a.team;
+            st.faceoff.instant = true;
           } else {
-            decideFaceoff();
+            decideFaceoff(st);
           }
         }
       }
       break;
     }
     case 'faceoff_miss': {
-      if (state.phase !== 'faceoff') break;
-      if (state.faceoff.winner !== null) break;
-      if (state.faceoff.picks[0] !== null && state.faceoff.picks[1] !== null) break;
+      if (st.phase !== 'faceoff') break;
+      if (st.faceoff.winner !== null) break;
+      if (st.faceoff.picks[0] !== null && st.faceoff.picks[1] !== null) break;
       if (a.team === 0 || a.team === 1) {
-        state.faceoff.picks[a.team] = -1;
-        decideFaceoff();
+        st.faceoff.picks[a.team] = -1;
+        decideFaceoff(st);
       }
       break;
     }
     case 'faceoff_reset': {
-      if (state.phase === 'faceoff') {
-        state.revealed = state.revealed.map(() => false);
-        state.scored = state.scored.map(() => false);
-        state.faceoff = { picks: [null, null], winner: null, instant: false };
+      if (st.phase === 'faceoff') {
+        st.revealed = st.revealed.map(() => false);
+        st.scored = st.scored.map(() => false);
+        st.faceoff = { picks: [null, null], winner: null, instant: false };
       }
       break;
     }
     case 'start_play': {
       if (a.team === 0 || a.team === 1) {
-        currentRound().answers.forEach((ans, i) => {
-          if (state.revealed[i] && !state.scored[i]) {
-            state.pot += ans.points;
-            state.scored[i] = true;
+        currentRound(st).answers.forEach((ans, i) => {
+          if (st.revealed[i] && !st.scored[i]) {
+            st.pot += ans.points;
+            st.scored[i] = true;
           }
         });
-        state.activeTeam = a.team;
-        state.phase = 'play';
-        state.strikes = 0;
+        st.activeTeam = a.team;
+        st.phase = 'play';
+        st.strikes = 0;
       }
       break;
     }
     case 'set_active_team': {
-      if (a.team === 0 || a.team === 1) state.activeTeam = a.team;
-      else state.activeTeam = null;
+      if (a.team === 0 || a.team === 1) st.activeTeam = a.team;
+      else st.activeTeam = null;
       break;
     }
     case 'strike': {
-      state.strikes = Math.min(3, state.strikes + 1);
-      if (state.phase === 'play' && state.strikes >= 3) {
-        state.phase = 'steal';
-        state.activeTeam = state.activeTeam === null ? null : 1 - state.activeTeam;
-        state.strikes = 0;
-      } else if (state.phase === 'steal') {
-        if (state.activeTeam !== null) allocatePot(1 - state.activeTeam);
-        state.phase = 'done';
+      st.strikes = Math.min(3, st.strikes + 1);
+      if (st.phase === 'play' && st.strikes >= 3) {
+        st.phase = 'steal';
+        st.activeTeam = st.activeTeam === null ? null : 1 - st.activeTeam;
+        st.strikes = 0;
+      } else if (st.phase === 'steal') {
+        if (st.activeTeam !== null) allocatePot(st, 1 - st.activeTeam);
+        st.phase = 'done';
       }
       break;
     }
     case 'steal_fail': {
-      if (state.phase === 'steal') {
-        if (state.activeTeam !== null) allocatePot(1 - state.activeTeam);
-        state.phase = 'done';
+      if (st.phase === 'steal') {
+        if (st.activeTeam !== null) allocatePot(st, 1 - st.activeTeam);
+        st.phase = 'done';
       }
       break;
     }
     case 'clear_strikes':
-      state.strikes = 0;
+      st.strikes = 0;
       break;
     case 'award':
-      awardTeam(a.team, a.points || 0);
+      awardTeam(st, a.team, a.points || 0);
       break;
     case 'award_revealed': {
-      const pts = currentRound().answers.reduce(
-        (sum, ans, i) => sum + (state.revealed[i] ? ans.points : 0),
+      const pts = currentRound(st).answers.reduce(
+        (sum, ans, i) => sum + (st.revealed[i] ? ans.points : 0),
         0
       );
-      awardTeam(a.team, pts);
+      awardTeam(st, a.team, pts);
       break;
     }
     case 'reset_scores':
-      state.teams.forEach((t) => (t.score = 0));
-      state.pot = 0;
-      state.award = '';
+      st.teams.forEach((t) => (t.score = 0));
+      st.pot = 0;
+      st.award = '';
       break;
     case 'set_team_name': {
-      const team = state.teams[a.team];
+      const team = st.teams[a.team];
       if (team && typeof a.name === 'string' && a.name.trim()) team.name = a.name.trim().slice(0, 20);
       break;
     }
-    case 'set_rounds': {
-      if (Array.isArray(a.rounds) && a.rounds.length) {
-        rounds = a.rounds.map((r) => ({
-          question: String(r.question || ''),
-          answers: (r.answers || [])
-            .filter((x) => x.text)
-            .slice(0, 8)
-            .map((x) => ({ text: String(x.text).slice(0, 40), points: Math.max(0, parseInt(x.points, 10) || 0) })),
-        }));
-        fs.writeFileSync(QUESTIONS_FILE, JSON.stringify(rounds, null, 2));
-        state.rounds = rounds;
-        state.roundIndex = 0;
-        state.revealed = rounds[0].answers.map(() => false);
-        state.scored = rounds[0].answers.map(() => false);
-        state.phase = 'faceoff';
-        state.pot = 0;
-        state.faceoff = { picks: [null, null], winner: null, instant: false };
-        state.activeTeam = null;
-        state.award = '';
-        state.strikes = 0;
-      }
-      break;
-    }
   }
-  broadcast();
 }
 
-function awardTeam(teamIndex, points) {
-  const team = state.teams[teamIndex];
-  if (team) team.score = Math.max(0, team.score + points);
-}
-
-function allocatePot(teamIndex) {
-  const pts = state.pot;
-  if ((teamIndex === 0 || teamIndex === 1) && pts > 0) {
-    state.teams[teamIndex].score += pts;
-    state.award = state.teams[teamIndex].name + ' banks ' + pts + ' points!';
-  }
-  state.pot = 0;
-}
-
-function decideFaceoff() {
-  const p = state.faceoff.picks;
-  if (p[0] === null || p[1] === null) return;
-  const pts = p.map((i) => (i === null || i === -1 || !currentRound().answers[i] ? 0 : currentRound().answers[i].points));
-  state.faceoff.winner = pts[0] > pts[1] ? 0 : pts[1] > pts[0] ? 1 : null;
-}
+// ---------------------------------------------------------------------------
+// HTTP plumbing
+// ---------------------------------------------------------------------------
 
 function parseCookies(req) {
   const out = {};
@@ -301,6 +392,26 @@ function safeEqual(a, b) {
   const bb = Buffer.from(String(b));
   if (ab.length !== bb.length) return false;
   return require('crypto').timingSafeEqual(ab, bb);
+}
+
+function readJson(req, limit, cb) {
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > limit) req.destroy();
+  });
+  req.on('end', () => {
+    try {
+      cb(JSON.parse(body || '{}'));
+    } catch (e) {
+      cb(null);
+    }
+  });
+}
+
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(obj));
 }
 
 const GATE_HTML = `<!DOCTYPE html>
@@ -409,33 +520,62 @@ function serveStatic(res, pathname) {
   });
 }
 
+function gameSummaries() {
+  return db.games.map((g) => {
+    const set = db.sets.find((s) => s.id === g.setId);
+    return { id: g.id, name: g.name, setName: set ? set.name : '' };
+  });
+}
+
+function findGame(id) {
+  return db.games.find((g) => g.id === id) || null;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+
+  // --- live state streams, one channel per game ---
   if (url.pathname === '/events') {
+    const game = findGame(url.searchParams.get('game'));
+    if (!game) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     });
-    res.write(`data: ${JSON.stringify(state)}\n\n`);
-    sseClients.push(res);
+    res.write(`data: ${JSON.stringify(publicState(game))}\n\n`);
+    if (!sseByGame.has(game.id)) sseByGame.set(game.id, []);
+    sseByGame.get(game.id).push(res);
     req.on('close', () => {
-      sseClients = sseClients.filter((c) => c !== res);
+      const list = sseByGame.get(game.id) || [];
+      sseByGame.set(game.id, list.filter((c) => c !== res));
     });
     return;
   }
+
+  // --- public endpoints ---
+  if (url.pathname === '/api/games') {
+    sendJson(res, 200, gameSummaries());
+    return;
+  }
+  if (url.pathname === '/api/state') {
+    const game = findGame(url.searchParams.get('game')) || db.games[0];
+    if (!game) {
+      sendJson(res, 404, { error: 'no games' });
+      return;
+    }
+    sendJson(res, 200, publicState(game));
+    return;
+  }
+
+  // --- host login ---
   if (url.pathname === '/api/pin' && req.method === 'POST') {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 1e4) req.destroy();
-    });
-    req.on('end', () => {
-      let ok = false;
-      try {
-        const data = JSON.parse(body || '{}');
-        ok = HOST_PIN && safeEqual(data.pin, HOST_PIN);
-      } catch (e) {}
+    readJson(req, 1e4, (data) => {
+      const ok = data !== null && HOST_PIN && safeEqual(data.pin, HOST_PIN);
       if (ok) {
         res.writeHead(200, {
           'Content-Type': 'application/json',
@@ -443,12 +583,13 @@ const server = http.createServer((req, res) => {
         });
         res.end('{"ok":true}');
       } else {
-        res.writeHead(403, { 'Content-Type': 'application/json' });
-        res.end('{"ok":false}');
+        sendJson(res, 403, { ok: false });
       }
     });
     return;
   }
+
+  // --- controller page gate ---
   if (url.pathname === '/control') {
     if (!pinOk(req)) {
       res.writeHead(200, { 'Content-Type': MIME['.html'] });
@@ -458,34 +599,146 @@ const server = http.createServer((req, res) => {
     serveStatic(res, url.pathname);
     return;
   }
-  if (url.pathname === '/api/state') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(state));
+
+  // --- everything below needs the PIN ---
+  const needsPin = url.pathname.startsWith('/api/action') || url.pathname.startsWith('/api/manage');
+  if (needsPin && !pinOk(req)) {
+    res.writeHead(401, { 'Content-Type': 'text/plain' });
+    res.end('Unauthorized');
     return;
   }
+
   if (url.pathname === '/api/action' && req.method === 'POST') {
-    if (!pinOk(req)) {
-      res.writeHead(401, { 'Content-Type': 'text/plain' });
-      res.end('Unauthorized');
-      return;
-    }
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 1e6) req.destroy();
-    });
-    req.on('end', () => {
+    readJson(req, 1e6, (body) => {
+      if (!body || !body.game) {
+        sendJson(res, 400, { error: 'missing game' });
+        return;
+      }
+      const game = findGame(body.game);
+      if (!game) {
+        sendJson(res, 404, { error: 'unknown game' });
+        return;
+      }
       try {
-        handleAction(JSON.parse(body || '{}'));
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end('{"ok":true}');
+        if (body.action && body.action.type === 'restart_from_set') {
+          game.state = freshState(snapshotRounds(db, db.sets.find((s) => s.id === game.setId) || { questionIds: [] }));
+        } else {
+          handleAction(game.state, body.action);
+        }
+        broadcastGame(game.id);
+        saveDb(db);
+        sendJson(res, 200, { ok: true });
       } catch (e) {
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
-        res.end('Bad request');
+        sendJson(res, 400, { error: 'bad request' });
       }
     });
     return;
   }
+
+  if (url.pathname === '/api/manage/content' && req.method === 'GET') {
+    sendJson(res, 200, {
+      questions: db.questions,
+      sets: db.sets,
+      games: gameSummaries().map((g) => {
+        const game = findGame(g.id);
+        return Object.assign(g, { phase: game.state.phase, roundIndex: game.state.roundIndex, rounds: game.state.rounds.length });
+      }),
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/questions' && req.method === 'POST') {
+    readJson(req, 1e6, (body) => {
+      if (!body) return sendJson(res, 400, { error: 'bad json' });
+      const q = sanitizeQuestion(body);
+      if (!q.question || !q.answers.length) return sendJson(res, 400, { error: 'Need a question and at least one answer.' });
+      if (body.id) {
+        const i = db.questions.findIndex((x) => x.id === body.id);
+        if (i >= 0) {
+          q.id = body.id;
+          db.questions[i] = q;
+        } else {
+          q.id = uid('q');
+          db.questions.push(q);
+        }
+      } else {
+        q.id = uid('q');
+        db.questions.push(q);
+      }
+      saveDb(db);
+      sendJson(res, 200, { ok: true, id: q.id });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/questions/delete' && req.method === 'POST') {
+    readJson(req, 1e4, (body) => {
+      if (!body || !body.id) return sendJson(res, 400, { error: 'missing id' });
+      db.questions = db.questions.filter((q) => q.id !== body.id);
+      db.sets.forEach((s) => (s.questionIds = s.questionIds.filter((qid) => qid !== body.id)));
+      saveDb(db);
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/sets' && req.method === 'POST') {
+    readJson(req, 1e6, (body) => {
+      if (!body) return sendJson(res, 400, { error: 'bad json' });
+      const s = sanitizeSet(body, db);
+      if (!s.name) return sendJson(res, 400, { error: 'Set needs a name.' });
+      if (!s.questionIds.length) return sendJson(res, 400, { error: 'Set needs at least one question.' });
+      if (body.id) {
+        const i = db.sets.findIndex((x) => x.id === body.id);
+        if (i >= 0) {
+          s.id = body.id;
+          db.sets[i] = s;
+        } else {
+          s.id = uid('s');
+          db.sets.push(s);
+        }
+      } else {
+        s.id = uid('s');
+        db.sets.push(s);
+      }
+      saveDb(db);
+      sendJson(res, 200, { ok: true, id: s.id });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/sets/delete' && req.method === 'POST') {
+    readJson(req, 1e4, (body) => {
+      if (!body || !body.id) return sendJson(res, 400, { error: 'missing id' });
+      db.sets = db.sets.filter((s) => s.id !== body.id);
+      saveDb(db);
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/games' && req.method === 'POST') {
+    readJson(req, 1e4, (body) => {
+      if (!body) return sendJson(res, 400, { error: 'bad json' });
+      const game = createGame(db, body.name, body.setId);
+      if (!game) return sendJson(res, 400, { error: 'Unknown set.' });
+      saveDb(db);
+      sendJson(res, 200, { ok: true, id: game.id });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/games/delete' && req.method === 'POST') {
+    readJson(req, 1e4, (body) => {
+      if (!body || !body.id) return sendJson(res, 400, { error: 'missing id' });
+      db.games = db.games.filter((g) => g.id !== body.id);
+      dropGameClients(body.id);
+      saveDb(db);
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
   serveStatic(res, url.pathname);
 });
 
@@ -510,5 +763,6 @@ server.listen(PORT, () => {
   console.log('  ------------------------------------------------');
   console.log('  Phone must be on the same Wi-Fi as this computer.');
   console.log(`  Host PIN protection: ${HOST_PIN ? 'ON' : 'OFF (set HOST_PIN env var to enable)'}`);
+  console.log(`  Games: ${db.games.length} | Sets: ${db.sets.length} | Questions: ${db.questions.length}`);
   console.log('');
 });

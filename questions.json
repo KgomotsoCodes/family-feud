@@ -2,69 +2,713 @@
   {
     "question": "Besides themselves name something people display as profile pictures",
     "answers": [
-      { "text": "Family", "points": 33 },
-      { "text": "Love of their life", "points": 18 },
-      { "text": "Cars", "points": 15 },
-      { "text": "Motivational quotes", "points": 10 },
-      { "text": "Pet", "points": 7 },
-      { "text": "Lifestyle", "points": 4 },
-      { "text": "Memes", "points": 2 }
+      {
+        "text": "Family",
+        "points": 33
+      },
+      {
+        "text": "Love of their life",
+        "points": 18
+      },
+      {
+        "text": "Cars",
+        "points": 15
+      },
+      {
+        "text": "Motivational quotes",
+        "points": 10
+      },
+      {
+        "text": "Pet",
+        "points": 7
+      },
+      {
+        "text": "Lifestyle",
+        "points": 4
+      },
+      {
+        "text": "Memes",
+        "points": 2
+      }
     ]
   },
   {
     "question": "Name a place people make friends",
     "answers": [
-      { "text": "Club", "points": 27 },
-      { "text": "Bar/Tavern", "points": 24 },
-      { "text": "Party", "points": 15 },
-      { "text": "School", "points": 9 },
-      { "text": "Work", "points": 6 },
-      { "text": "Church", "points": 5 },
-      { "text": "On a flight", "points": 3 }
+      {
+        "text": "Club",
+        "points": 27
+      },
+      {
+        "text": "Bar/Tavern",
+        "points": 24
+      },
+      {
+        "text": "Party",
+        "points": 15
+      },
+      {
+        "text": "School",
+        "points": 9
+      },
+      {
+        "text": "Work",
+        "points": 6
+      },
+      {
+        "text": "Church",
+        "points": 5
+      },
+      {
+        "text": "On a flight",
+        "points": 3
+      }
     ]
   },
   {
     "question": "Things you buy at a spaza shop",
     "answers": [
-      { "text": "Bread", "points": 31 },
-      { "text": "Cigarette", "points": 19 },
-      { "text": "Cold Drink", "points": 12 },
-      { "text": "Amazimba", "points": 8 },
-      { "text": "Airtime", "points": 8 },
-      { "text": "Kota/Sphahlo", "points": 5 },
-      { "text": "Sweets", "points": 4 }
+      {
+        "text": "Bread",
+        "points": 31
+      },
+      {
+        "text": "Cigarette",
+        "points": 19
+      },
+      {
+        "text": "Cold Drink",
+        "points": 12
+      },
+      {
+        "text": "Amazimba",
+        "points": 8
+      },
+      {
+        "text": "Airtime",
+        "points": 8
+      },
+      {
+        "text": "Kota/Sphahlo",
+        "points": 5
+      },
+      {
+        "text": "Sweets",
+        "points": 4
+      }
     ]
   },
   {
     "question": "Name someone you lend money to knowing they won't pay you back",
     "answers": [
-      { "text": "Parent", "points": 39 },
-      { "text": "Sibling", "points": 22 },
-      { "text": "Friend", "points": 18 },
-      { "text": "My Partner", "points": 7 },
-      { "text": "My Cuz", "points": 6 }
+      {
+        "text": "Parent",
+        "points": 39
+      },
+      {
+        "text": "Sibling",
+        "points": 22
+      },
+      {
+        "text": "Friend",
+        "points": 18
+      },
+      {
+        "text": "My Partner",
+        "points": 7
+      },
+      {
+        "text": "My Cuz",
+        "points": 6
+      }
     ]
   },
   {
     "question": "Tell me something you would say to someone that starts with the word good",
     "answers": [
-      { "text": "Good Morning", "points": 28 },
-      { "text": "Good Luck", "points": 23 },
-      { "text": "Good Night", "points": 19 },
-      { "text": "Good Bye", "points": 11 },
-      { "text": "Good Job", "points": 5 },
-      { "text": "Good Riddance", "points": 3 },
-      { "text": "Good Day", "points": 2 }
+      {
+        "text": "Good Morning",
+        "points": 28
+      },
+      {
+        "text": "Good Luck",
+        "points": 23
+      },
+      {
+        "text": "Good Night",
+        "points": 19
+      },
+      {
+        "text": "Good Bye",
+        "points": 11
+      },
+      {
+        "text": "Good Job",
+        "points": 5
+      },
+      {
+        "text": "Good Riddance",
+        "points": 3
+      },
+      {
+        "text": "Good Day",
+        "points": 2
+      }
     ]
   },
   {
     "question": "My man bought me what?",
     "answers": [
-      { "text": "Phone", "points": 34 },
-      { "text": "Car", "points": 26 },
-      { "text": "Weave", "points": 17 },
-      { "text": "Handbag", "points": 9 },
-      { "text": "Watch", "points": 5 }
+      {
+        "text": "Phone",
+        "points": 34
+      },
+      {
+        "text": "Car",
+        "points": 26
+      },
+      {
+        "text": "Weave",
+        "points": 17
+      },
+      {
+        "text": "Handbag",
+        "points": 9
+      },
+      {
+        "text": "Watch",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "Name something your wife thinks she does well but she doesn't",
+    "answers": [
+      {
+        "text": "Cook",
+        "points": 38
+      },
+      {
+        "text": "Clean house",
+        "points": 22
+      },
+      {
+        "text": "Dance",
+        "points": 9
+      },
+      {
+        "text": "Sing",
+        "points": 8
+      },
+      {
+        "text": "Save/Spend Money",
+        "points": 8
+      },
+      {
+        "text": "Laundry",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "Name something you find in a room divider",
+    "answers": [
+      {
+        "text": "Strange ornaments",
+        "points": 33
+      },
+      {
+        "text": "Trophies/Certificates",
+        "points": 32
+      },
+      {
+        "text": "Special glasses",
+        "points": 11
+      },
+      {
+        "text": "Cups and sauces",
+        "points": 10
+      },
+      {
+        "text": "Fine china",
+        "points": 10
+      },
+      {
+        "text": "Flowers",
+        "points": 9
+      }
+    ]
+  },
+  {
+    "question": "Name an animal you would hate to be a trainer for in the circus",
+    "answers": [
+      {
+        "text": "Bear",
+        "points": 33
+      },
+      {
+        "text": "Lion",
+        "points": 32
+      },
+      {
+        "text": "Elephant",
+        "points": 11
+      },
+      {
+        "text": "Tiger",
+        "points": 10
+      },
+      {
+        "text": "Monkey",
+        "points": 9
+      }
+    ]
+  },
+  {
+    "question": "Name a color cars seldom come in",
+    "answers": [
+      {
+        "text": "Pink",
+        "points": 33
+      },
+      {
+        "text": "Brown",
+        "points": 25
+      },
+      {
+        "text": "Green",
+        "points": 14
+      },
+      {
+        "text": "Yellow",
+        "points": 6
+      },
+      {
+        "text": "Purple",
+        "points": 3
+      },
+      {
+        "text": "Orange",
+        "points": 3
+      }
+    ]
+  },
+  {
+    "question": "Name something your mother in law has that is bigger than yours",
+    "answers": [
+      {
+        "text": "Big Mouth",
+        "points": 38
+      },
+      {
+        "text": "Bank Account",
+        "points": 27
+      },
+      {
+        "text": "House",
+        "points": 18
+      },
+      {
+        "text": "Mepako/Booty",
+        "points": 5
+      },
+      {
+        "text": "Car",
+        "points": 5
+      },
+      {
+        "text": "Hair",
+        "points": 3
+      }
+    ]
+  },
+  {
+    "question": "Your gf cheated on you with Bra T from limpopo, what is his name",
+    "answers": [
+      {
+        "text": "Tshepo",
+        "points": 35
+      },
+      {
+        "text": "Thapelo",
+        "points": 25
+      },
+      {
+        "text": "Thabang",
+        "points": 12
+      },
+      {
+        "text": "Thabiso",
+        "points": 6
+      },
+      {
+        "text": "Tebogo",
+        "points": 3
+      },
+      {
+        "text": "Thabo",
+        "points": 3
+      }
+    ]
+  },
+  {
+    "question": "Name an activity that requires using your lips",
+    "answers": [
+      {
+        "text": "Kissing",
+        "points": 40
+      },
+      {
+        "text": "Talking",
+        "points": 30
+      },
+      {
+        "text": "Whistling",
+        "points": 15
+      },
+      {
+        "text": "Singing",
+        "points": 8
+      },
+      {
+        "text": "Playing flute/Horn",
+        "points": 8
+      },
+      {
+        "text": "Smoking",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "Name someone you would hate to find out you macked on while you was drunk",
+    "answers": [
+      {
+        "text": "Mother in law",
+        "points": 29
+      },
+      {
+        "text": "Wife's Bestie",
+        "points": 22
+      },
+      {
+        "text": "Sister-in-law",
+        "points": 11
+      },
+      {
+        "text": "Buddy's gf",
+        "points": 8
+      },
+      {
+        "text": "Coworker",
+        "points": 7
+      }
+    ]
+  },
+  {
+    "question": "Very simple if a man cheats on me i __ him",
+    "answers": [
+      {
+        "text": "Leave/Divorce",
+        "points": 32
+      },
+      {
+        "text": "Scold",
+        "points": 23
+      },
+      {
+        "text": "Cheat on",
+        "points": 6
+      },
+      {
+        "text": "Kill",
+        "points": 6
+      },
+      {
+        "text": "Beat",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "Name a street name for money",
+    "answers": [
+      {
+        "text": "Zaka",
+        "points": 32
+      },
+      {
+        "text": "Moola",
+        "points": 23
+      },
+      {
+        "text": "Dough",
+        "points": 6
+      },
+      {
+        "text": "Cash",
+        "points": 6
+      },
+      {
+        "text": "Mashangura",
+        "points": 5
+      },
+      {
+        "text": "Bucks",
+        "points": 4
+      }
+    ]
+  },
+  {
+    "question": "Very few people ___ their age",
+    "answers": [
+      {
+        "text": "Act",
+        "points": 62
+      },
+      {
+        "text": "Tell/Reveal",
+        "points": 24
+      },
+      {
+        "text": "Look",
+        "points": 7
+      },
+      {
+        "text": "Like/Appreciate",
+        "points": 6
+      }
+    ]
+  },
+  {
+    "question": "Good news is he is rich, the Bad new is ...",
+    "answers": [
+      {
+        "text": "Fugly",
+        "points": 22
+      },
+      {
+        "text": "Bald",
+        "points": 15
+      },
+      {
+        "text": "Tubby / Fat",
+        "points": 14
+      },
+      {
+        "text": "Rude",
+        "points": 14
+      },
+      {
+        "text": "MARRIED",
+        "points": 10
+      },
+      {
+        "text": "Dumb dumb",
+        "points": 9
+      },
+      {
+        "text": "Short",
+        "points": 6
+      },
+      {
+        "text": "Hairy",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "Best way to win back an old gf",
+    "answers": [
+      {
+        "text": "Roses/Ring/Gift",
+        "points": 47
+      },
+      {
+        "text": "Money / pay her",
+        "points": 16
+      },
+      {
+        "text": "Go on Vacation",
+        "points": 13
+      },
+      {
+        "text": "Apologize",
+        "points": 10
+      },
+      {
+        "text": "Beg",
+        "points": 8
+      },
+      {
+        "text": "Compliments",
+        "points": 2
+      }
+    ]
+  },
+  {
+    "question": "Women choose this over a man",
+    "answers": [
+      {
+        "text": "Pet",
+        "points": 41
+      },
+      {
+        "text": "Family/Kids/Hubby",
+        "points": 21
+      },
+      {
+        "text": "Best Friend",
+        "points": 6
+      },
+      {
+        "text": "Vibrator",
+        "points": 6
+      },
+      {
+        "text": "Purse",
+        "points": 5
+      },
+      {
+        "text": "Money/Credit card",
+        "points": 5
+      },
+      {
+        "text": "Job / Career",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "question": "What part of a chicken do South Africans like to eat",
+    "answers": [
+      {
+        "text": "Feet",
+        "points": 33
+      },
+      {
+        "text": "Livers",
+        "points": 22
+      },
+      {
+        "text": "Wings",
+        "points": 14
+      },
+      {
+        "text": "Stomach/Gizzards",
+        "points": 9
+      },
+      {
+        "text": "Head",
+        "points": 8
+      },
+      {
+        "text": "Thighs",
+        "points": 4
+      }
+    ]
+  },
+  {
+    "question": "Something women love that starts with a D",
+    "answers": [
+      {
+        "text": "Tha D!!",
+        "points": 28
+      },
+      {
+        "text": "Diamonds",
+        "points": 20
+      },
+      {
+        "text": "Dressing Up",
+        "points": 15
+      },
+      {
+        "text": "Dessert",
+        "points": 9
+      },
+      {
+        "text": "Dating",
+        "points": 7
+      },
+      {
+        "text": "Dogs",
+        "points": 5
+      },
+      {
+        "text": "Dinner",
+        "points": 4
+      },
+      {
+        "text": "Dancing",
+        "points": 3
+      }
+    ]
+  },
+  {
+    "question": "What do you have on your plate at a shisanyama",
+    "answers": [
+      {
+        "text": "Lamb chops",
+        "points": 24
+      },
+      {
+        "text": "Beef Chuck/Brisket",
+        "points": 18
+      },
+      {
+        "text": "Pap and Gravy",
+        "points": 15
+      },
+      {
+        "text": "Wors",
+        "points": 13
+      },
+      {
+        "text": "Chakalaka",
+        "points": 12
+      },
+      {
+        "text": "Chicken",
+        "points": 7
+      }
+    ]
+  },
+  {
+    "question": "Name something you can Ride",
+    "answers": [
+      {
+        "text": "Bicycle",
+        "points": 19
+      },
+      {
+        "text": "Horse",
+        "points": 17
+      },
+      {
+        "text": "Motorbike",
+        "points": 14
+      },
+      {
+        "text": "Train",
+        "points": 13
+      },
+      {
+        "text": "Car",
+        "points": 10
+      },
+      {
+        "text": "Bus",
+        "points": 8
+      },
+      {
+        "text": "Donkey",
+        "points": 7
+      },
+      {
+        "text": "Ding-a-Ling",
+        "points": 5
+      }
     ]
   }
 ]

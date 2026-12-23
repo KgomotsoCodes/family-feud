@@ -204,22 +204,72 @@
   }
   .footer .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #4caf50; margin-right: 8px; }
   .footer .dot.off { background: #ef5350; }
+
+  /* ---- game chooser ---- */
+  #chooser {
+    width: 100%;
+    max-width: 1100px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+  }
+  #chooser h1 {
+    font-size: clamp(22px, 3.5vw, 42px);
+    color: #ffd54f;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin: 4vh 0 1vh;
+    text-shadow: 0 2px 8px rgba(0,0,0,.5);
+  }
+  #chooser p { color: #a5d6a7; margin-bottom: 3vh; font-size: clamp(14px, 1.8vw, 20px); }
+  .gamegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2vh 1.5vw; width: 100%; }
+  .gamecard {
+    background: linear-gradient(180deg, #43a047, #1b5e20);
+    border: 4px solid #ffd54f;
+    border-radius: 14px;
+    padding: 3vh 2vw;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    transition: transform .15s;
+  }
+  .gamecard:hover { transform: scale(1.03); border-color: #fff; }
+  .gamecard .gname {
+    font-size: clamp(20px, 2.6vw, 32px);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #fff;
+    text-shadow: 0 2px 3px rgba(0,0,0,.35);
+  }
+  .gamecard .gset { margin-top: 1vh; color: #ffd54f; font-weight: 700; font-size: clamp(13px, 1.6vw, 18px); }
+  .gamecard .genter { margin-top: 2vh; font-size: clamp(12px, 1.4vw, 16px); color: #c8e6c9; text-transform: uppercase; letter-spacing: 2px; }
 </style>
 </head>
 <body>
-  <div class="teams">
-    <div class="team" id="team1"><div class="tname" id="tname1">Team 1</div><div class="tscore" id="tscore1">0</div></div>
-    <div class="team" id="team2"><div class="tname" id="tname2">Team 2</div><div class="tscore" id="tscore2">0</div></div>
+  <div id="chooser">
+    <h1>CousinsXmas 2026</h1>
+    <p>Tap a game to put it on this screen</p>
+    <div class="gamegrid" id="gamegrid"></div>
   </div>
-  <div class="center-title">CousinsXmas 2026</div>
-  <div class="question" id="question">Waiting for the host to start...</div>
-  <div class="phasebar"><span id="phasetext"></span><span class="pot" id="pottext"></span></div>
-  <div class="board" id="board"></div>
-  <div class="strike-row" id="strikes"></div>
-  <div class="awardflash" id="awardtext"></div>
-  <div class="footer"><span class="dot" id="conn"></span><span id="roundinfo"></span></div>
+
+  <div id="gameui" style="display:none; width:100%; flex-direction:column; align-items:center; flex:1;">
+    <div class="teams" style="display:flex">
+      <div class="team" id="team1"><div class="tname" id="tname1">Team 1</div><div class="tscore" id="tscore1">0</div></div>
+      <div class="team" id="team2"><div class="tname" id="tname2">Team 2</div><div class="tscore" id="tscore2">0</div></div>
+    </div>
+    <div class="center-title" id="gametitle">CousinsXmas 2026</div>
+    <div class="question" id="question">Waiting for the host to start...</div>
+    <div class="phasebar"><span id="phasetext"></span><span class="pot" id="pottext"></span></div>
+    <div class="board" id="board"></div>
+    <div class="strike-row" id="strikes"></div>
+    <div class="awardflash" id="awardtext"></div>
+    <div class="footer"><span class="dot" id="conn"></span><span id="roundinfo"></span><span id="switchlink"></span></div>
+  </div>
 
 <script>
+  const gameId = new URLSearchParams(location.search).get('game');
   let prev = null;
   const board = document.getElementById('board');
   const strikesEl = document.getElementById('strikes');
@@ -254,6 +304,7 @@
 
   function render(s) {
     if (!s) return;
+    document.getElementById('gametitle').textContent = s.gameName || 'Family Feud';
     const round = s.rounds[s.roundIndex] || { question: '', answers: [] };
     document.getElementById('question').textContent = round.question || 'No question';
     document.getElementById('tname1').textContent = s.teams[0].name;
@@ -263,6 +314,7 @@
     document.getElementById('team1').className = 'team' + (s.activeTeam === 0 ? ' active' : '');
     document.getElementById('team2').className = 'team' + (s.activeTeam === 1 ? ' active' : '');
     roundInfo.textContent = 'Round ' + (s.roundIndex + 1) + ' of ' + s.rounds.length;
+    document.getElementById('switchlink').innerHTML = ' &bull; <a href="/" style="color:#ffd54f">change game</a>';
 
     const PHASES = { faceoff: 'STAGE 1 — FACE-OFF', play: 'STAGE 2 — IN PLAY', steal: 'STAGE 3 — STEAL ATTEMPT', done: 'ROUND DECIDED' };
     let ptext = PHASES[s.phase] || '';
@@ -313,13 +365,51 @@
     return d.innerHTML;
   }
 
+  function gameDeleted() {
+    location.href = '/';
+  }
+
   function connect() {
-    const es = new EventSource('/events');
+    const es = new EventSource('/events?game=' + encodeURIComponent(gameId));
     es.onopen = () => { conn.className = 'dot'; };
-    es.onerror = () => { conn.className = 'dot off'; };
+    es.onerror = () => {
+      conn.className = 'dot off';
+      fetch('/api/state?game=' + encodeURIComponent(gameId)).then((r) => {
+        if (r.status === 404) gameDeleted();
+      }).catch(() => {});
+    };
     es.onmessage = (e) => { conn.className = 'dot'; render(JSON.parse(e.data)); };
   }
-  connect();
+
+  function showChooser() {
+    document.getElementById('gameui').style.display = 'none';
+    document.getElementById('chooser').style.display = 'flex';
+    fetch('/api/games').then((r) => r.json()).then((games) => {
+      const grid = document.getElementById('gamegrid');
+      grid.innerHTML = '';
+      if (!games.length) {
+        grid.innerHTML = '<p>No games yet — create one from the controller at /control</p>';
+        return;
+      }
+      games.forEach((g) => {
+        const div = document.createElement('div');
+        div.className = 'gamecard';
+        div.innerHTML =
+          '<div class="gname">' + escapeHtml(g.name) + '</div>' +
+          '<div class="gset">' + escapeHtml(g.setName || '') + '</div>' +
+          '<div class="genter">tap to show</div>';
+        div.onclick = () => { location.href = '/?game=' + encodeURIComponent(g.id); };
+        grid.appendChild(div);
+      });
+    }).catch(() => {});
+  }
+
+  if (gameId) {
+    document.getElementById('gameui').style.display = 'flex';
+    connect();
+  } else {
+    showChooser();
+  }
 </script>
 </body>
 </html>
