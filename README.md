@@ -33,6 +33,21 @@ Everything (questions, sets, live game state) is stored in `data.json`.
 game has a *Save PIN* box — give each game its own PIN, and use **Display link**
 / **Host link** to copy the two shareable links for that game.
 
+Every game also has a **default PIN** that is re-created on every fresh deploy,
+so it works out of the box. You can change any PIN live from the Games tab
+(changes last until the next redeploy, then the default applies again).
+
+| Game (set) | Default PIN |
+|---|---|
+| CousinsXmas 2026 | `1234` |
+| Patzers Night | `2345` |
+| Friends 2022 | `3456` |
+| mdc22 | `4567` |
+
+> The defaults live in `server.js` (`DEFAULT_SETS`) and are visible to anyone
+> who can read the repo — fine for a family game night, but change `HOST_PIN`
+> (Render env var) to keep *master* access private.
+
 **Limited host:** opens the host link (`/control?game=<id>`), enters that game's
 PIN once, and gets a controller with only that game's board — no game switcher,
 no Library or Games tabs, and the server rejects any action for any other game.

@@ -120,10 +120,13 @@ function createGame(db, name, setId, pin) {
   return game;
 }
 
-// Sets built on first run by matching question text in questions.json
+// Sets built on first run by matching question text in questions.json.
+// Each set's default PIN is re-seeded on every fresh deploy; the master can
+// change it live from the Games tab (until the next deploy resets it).
 const DEFAULT_SETS = [
   {
     name: 'CousinsXmas 2026',
+    pin: '1234',
     questions: [
       'Besides themselves name something people display as profile pictures',
       'Name a place people make friends',
@@ -135,6 +138,7 @@ const DEFAULT_SETS = [
   },
   {
     name: 'Patzers Night',
+    pin: '2345',
     questions: [
       'Name a place people make friends',
       'Things you buy at a spaza shop',
@@ -144,6 +148,7 @@ const DEFAULT_SETS = [
   },
   {
     name: 'Friends 2022',
+    pin: '3456',
     questions: [
       'Tell me something people do just once per week',
       'Name something that has to be Licked',
@@ -156,6 +161,7 @@ const DEFAULT_SETS = [
   },
   {
     name: 'mdc22',
+    pin: '4567',
     questions: [
       'Good news is he is rich, the Bad new is ...',
       'Best way to win back an old gf',
@@ -181,7 +187,7 @@ function seedDb(questions) {
     if (!ids.length) continue;
     const set = { id: uid('s'), name: def.name, questionIds: ids };
     db.sets.push(set);
-    createGame(db, def.name, set.id);
+    createGame(db, def.name, set.id, def.pin);
     created++;
   }
   if (!created) {
