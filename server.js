@@ -105,7 +105,7 @@ function snapshotRounds(db, set) {
     .map((q) => ({ question: q.question, answers: q.answers.map((a) => ({ text: a.text, points: a.points })) }));
 }
 
-function createGame(db, name, setId) {
+function createGame(db, name, setId, pin) {
   const set = db.sets.find((s) => s.id === setId);
   if (!set) return null;
   const game = {
@@ -114,6 +114,7 @@ function createGame(db, name, setId) {
     setId: set.id,
     createdAt: Date.now(),
     state: freshState(snapshotRounds(db, set)),
+    pin: String(pin || '').trim().slice(0, 12),
   };
   db.games.push(game);
   return game;
@@ -452,11 +453,22 @@ function pinOk(req) {
   return cookies.pin === HOST_PIN;
 }
 
+function gamePinOk(req, game) {
+  if (!game || !game.pin) return false;
+  const cookies = parseCookies(req);
+  const v = cookies['game_' + game.id];
+  return typeof v === 'string' && v.length > 0 && safeEqual(v, game.pin);
+}
+
 function safeEqual(a, b) {
   const ab = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
   if (ab.length !== bb.length) return false;
   return require('crypto').timingSafeEqual(ab, bb);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function readJson(req, limit, cb) {
@@ -479,12 +491,17 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-const GATE_HTML = `<!DOCTYPE html>
+function gateHtml(game) {
+  const title = game ? 'Game Login' : 'Host Login';
+  const blurb = game
+    ? 'Enter the PIN for &ldquo;' + escapeHtml(game.name) + '&rdquo; to control this game'
+    : 'Enter the host PIN to control the games';
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CousinsXmas 2026 — Host Login</title>
+<title>${title}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -534,8 +551,9 @@ const GATE_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <div class="box">
-    <h1>Host Login</h1>
-    <p>Enter the host PIN to control the game</p>
+    <h1>${title}</h1>
+    <p>${blurb}</p>
+    <input type="hidden" id="gameid" value="${game ? escapeHtml(game.id) : ''}">
     <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
     <button onclick="login()">Enter</button>
     <div id="err"></div>
@@ -543,10 +561,13 @@ const GATE_HTML = `<!DOCTYPE html>
 <script>
   document.getElementById('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
   function login() {
+    const body = { pin: document.getElementById('pin').value };
+    const g = document.getElementById('gameid').value;
+    if (g) body.game = g;
     fetch('/api/pin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: document.getElementById('pin').value }),
+      body: JSON.stringify(body),
     }).then((r) => {
       if (r.ok) location.reload();
       else document.getElementById('err').textContent = 'Wrong PIN — try again.';
@@ -555,6 +576,7 @@ const GATE_HTML = `<!DOCTYPE html>
 </script>
 </body>
 </html>`;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -637,16 +659,38 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // --- host login ---
+  // --- controller role check (used by control.html ?game= mode) ---
+  if (url.pathname === '/api/control-role') {
+    const game = findGame(url.searchParams.get('game'));
+    const role = pinOk(req) ? 'master' : game && gamePinOk(req, game) ? 'game' : 'none';
+    sendJson(res, 200, { role });
+    return;
+  }
+
+  // --- login: master PIN, or a per-game PIN ---
   if (url.pathname === '/api/pin' && req.method === 'POST') {
     readJson(req, 1e4, (data) => {
-      const ok = data !== null && HOST_PIN && safeEqual(data.pin, HOST_PIN);
+      if (data === null) return sendJson(res, 403, { ok: false });
+      if (data.game) {
+        const game = findGame(data.game);
+        if (game && game.pin && safeEqual(data.pin, game.pin)) {
+          res.writeHead(200, {
+            'Content-Type': 'application/json',
+            'Set-Cookie': `game_${game.id}=${encodeURIComponent(game.pin)}; HttpOnly; Path=/; Max-Age=604800; SameSite=Lax`,
+          });
+          res.end('{"ok":true,"role":"game"}');
+        } else {
+          sendJson(res, 403, { ok: false });
+        }
+        return;
+      }
+      const ok = HOST_PIN && safeEqual(data.pin, HOST_PIN);
       if (ok) {
         res.writeHead(200, {
           'Content-Type': 'application/json',
           'Set-Cookie': `pin=${encodeURIComponent(HOST_PIN)}; HttpOnly; Path=/; Max-Age=604800; SameSite=Lax`,
         });
-        res.end('{"ok":true}');
+        res.end('{"ok":true,"role":"master"}');
       } else {
         sendJson(res, 403, { ok: false });
       }
@@ -656,18 +700,33 @@ const server = http.createServer((req, res) => {
 
   // --- controller page gate ---
   if (url.pathname === '/control') {
+    const gq = url.searchParams.get('game');
+    if (gq) {
+      const game = findGame(gq);
+      if (!game) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Unknown game');
+        return;
+      }
+      if (!pinOk(req) && !gamePinOk(req, game)) {
+        res.writeHead(200, { 'Content-Type': MIME['.html'] });
+        res.end(gateHtml(game));
+        return;
+      }
+      serveStatic(res, url.pathname);
+      return;
+    }
     if (!pinOk(req)) {
       res.writeHead(200, { 'Content-Type': MIME['.html'] });
-      res.end(GATE_HTML);
+      res.end(gateHtml(null));
       return;
     }
     serveStatic(res, url.pathname);
     return;
   }
 
-  // --- everything below needs the PIN ---
-  const needsPin = url.pathname.startsWith('/api/action') || url.pathname.startsWith('/api/manage');
-  if (needsPin && !pinOk(req)) {
+  // --- library/sets/games management: master only (content endpoint handles scoped PINs itself) ---
+  if (url.pathname.startsWith('/api/manage') && !pinOk(req) && url.pathname !== '/api/manage/content') {
     res.writeHead(401, { 'Content-Type': 'text/plain' });
     res.end('Unauthorized');
     return;
@@ -682,6 +741,10 @@ const server = http.createServer((req, res) => {
       const game = findGame(body.game);
       if (!game) {
         sendJson(res, 404, { error: 'unknown game' });
+        return;
+      }
+      if (!pinOk(req) && !gamePinOk(req, game)) {
+        sendJson(res, 401, { error: 'Unauthorized' });
         return;
       }
       try {
@@ -701,12 +764,35 @@ const server = http.createServer((req, res) => {
   }
 
   if (url.pathname === '/api/manage/content' && req.method === 'GET') {
+    if (!pinOk(req)) {
+      // A per-game PIN holder gets a reduced view: just their own game.
+      const scoped = findGame(url.searchParams.get('game'));
+      if (!(scoped && gamePinOk(req, scoped))) {
+        res.writeHead(401, { 'Content-Type': 'text/plain' });
+        res.end('Unauthorized');
+        return;
+      }
+      const mine = gameSummaries().find((x) => x.id === scoped.id);
+      sendJson(res, 200, {
+        questions: [],
+        sets: [],
+        games: mine
+          ? [Object.assign(mine, { phase: scoped.state.phase, roundIndex: scoped.state.roundIndex, rounds: scoped.state.rounds.length, hasPin: !!scoped.pin })]
+          : [],
+      });
+      return;
+    }
     sendJson(res, 200, {
       questions: db.questions,
       sets: db.sets,
       games: gameSummaries().map((g) => {
         const game = findGame(g.id);
-        return Object.assign(g, { phase: game.state.phase, roundIndex: game.state.roundIndex, rounds: game.state.rounds.length });
+        return Object.assign(g, {
+          phase: game.state.phase,
+          roundIndex: game.state.roundIndex,
+          rounds: game.state.rounds.length,
+          hasPin: !!game.pin,
+        });
       }),
     });
     return;
@@ -785,10 +871,22 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/api/manage/games' && req.method === 'POST') {
     readJson(req, 1e4, (body) => {
       if (!body) return sendJson(res, 400, { error: 'bad json' });
-      const game = createGame(db, body.name, body.setId);
+      const game = createGame(db, body.name, body.setId, body.pin);
       if (!game) return sendJson(res, 400, { error: 'Unknown set.' });
       saveDb(db);
       sendJson(res, 200, { ok: true, id: game.id });
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/manage/games/pin' && req.method === 'POST') {
+    readJson(req, 1e4, (body) => {
+      if (!body || !body.id) return sendJson(res, 400, { error: 'missing id' });
+      const game = findGame(body.id);
+      if (!game) return sendJson(res, 404, { error: 'Unknown game.' });
+      game.pin = String(body.pin || '').trim().slice(0, 12);
+      saveDb(db);
+      sendJson(res, 200, { ok: true, hasPin: !!game.pin });
     });
     return;
   }

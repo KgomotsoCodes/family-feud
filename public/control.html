@@ -153,7 +153,7 @@
 
   <!-- ============ PLAY TAB ============ -->
   <div id="view-play">
-    <div class="card">
+    <div class="card" id="gamecard">
       <h2>Game</h2>
       <div class="row">
         <select id="gamesel" onchange="switchGame(this.value)"></select>
@@ -310,6 +310,8 @@
   let editQId = null;
   let editSetId = null;
   let es = null;
+  const lockedGame = new URLSearchParams(location.search).get('game');
+  let role = 'master';
   const statusEl = document.getElementById('status');
 
   function act(a) {
@@ -318,6 +320,8 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ game: curGame, action: a }),
+    }).then((r) => {
+      if (r.status === 401) location.href = '/control?game=' + encodeURIComponent(curGame);
     });
   }
 
@@ -326,13 +330,32 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
+    }).then((r) => {
+      if (r.status === 401) {
+        location.href = '/control';
+        return { ok: false, j: {} };
+      }
+      return r.json().then((j) => ({ ok: r.ok, j }));
+    });
   }
 
   function loadContent() {
-    return fetch('/api/manage/content').then((r) => r.json()).then((c) => {
+    const q = lockedGame ? '?game=' + encodeURIComponent(lockedGame) : '';
+    return fetch('/api/manage/content' + q).then((r) => {
+      if (r.status === 401) {
+        location.href = '/control';
+        return null;
+      }
+      return r.json();
+    }).then((c) => {
+      if (!c) return;
       content = c;
       if (curGame && !c.games.some((g) => g.id === curGame)) {
+        if (lockedGame) {
+          alert('This game no longer exists.');
+          location.href = '/control';
+          return;
+        }
         curGame = null;
         localStorage.removeItem('curGame');
         st = null;
@@ -384,13 +407,43 @@
       div.className = 'gamerow';
       div.innerHTML =
         '<div><div class="gname2">' + escapeHtml(g.name) + '</div>' +
-        '<div class="gmeta">' + escapeHtml(g.setName || '') + ' &bull; ' + g.rounds + ' rounds &bull; ' + g.phase + '</div></div>' +
+        '<div class="gmeta">' + escapeHtml(g.setName || '') + ' &bull; ' + g.rounds + ' rounds &bull; ' + g.phase +
+        ' &bull; Game PIN: ' + (g.hasPin ? '<span style="color:#7cf07c">on</span>' : '<span style="color:#ff8a80">off</span>') + '</div></div>' +
         '<div class="spacer"></div>' +
+        '<input type="text" class="pinin" id="pin_' + g.id + '" placeholder="game PIN" style="width:110px">' +
+        '<button class="ghost" onclick="saveGamePin(\'' + g.id + '\')">Save PIN</button>' +
+        '<button class="ghost" onclick="copyLink(\'display\',\'' + g.id + '\')">Display link</button>' +
+        '<button class="ghost" onclick="copyLink(\'control\',\'' + g.id + '\')">Host link</button>' +
         '<button class="gold" onclick="switchGame(\'' + g.id + '\'); showTab(\'play\')">Control</button>' +
         '<button class="ghost" onclick="if(confirm(\'Restart this game from its set? Scores and progress reset.\')) act({type:\'restart_from_set\'})">Restart</button>' +
         '<button class="del" onclick="deleteGame(\'' + g.id + '\')">Delete</button>';
       list.appendChild(div);
     });
+  }
+
+  function saveGamePin(id) {
+    const input = document.getElementById('pin_' + id);
+    const pin = input ? input.value.trim() : '';
+    manage('games/pin', { id, pin }).then(({ ok, j }) => {
+      if (!ok) { alert(j.error || 'Could not save PIN.'); return; }
+      loadContent();
+    });
+  }
+
+  function gameUrl(kind, id) {
+    return location.origin + (kind === 'display' ? '/?game=' : '/control?game=') + encodeURIComponent(id);
+  }
+
+  function copyLink(kind, id) {
+    const url = gameUrl(kind, id);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        () => { alert((kind === 'display' ? 'Display link copied:\n' : 'Host (controller) link copied:\n') + url); },
+        () => { prompt('Copy this link:', url); }
+      );
+    } else {
+      prompt('Copy this link:', url);
+    }
   }
 
   function createGame() {
@@ -773,7 +826,33 @@
     renderMeta();
   }
 
-  loadContent();
+  // ---------- role + boot ----------
+  function applyRole() {
+    if (role === 'game') {
+      document.getElementById('tab-library').style.display = 'none';
+      document.getElementById('tab-games').style.display = 'none';
+      document.getElementById('gamecard').style.display = 'none';
+    }
+  }
+
+  if (lockedGame) {
+    fetch('/api/control-role?game=' + encodeURIComponent(lockedGame))
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.role === 'none') {
+          location.reload();
+          return;
+        }
+        role = j.role;
+        curGame = lockedGame;
+        localStorage.setItem('curGame', curGame);
+        applyRole();
+        loadContent();
+      })
+      .catch(() => loadContent());
+  } else {
+    loadContent();
+  }
 </script>
 </body>
 </html>

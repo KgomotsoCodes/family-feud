@@ -20,6 +20,24 @@ controller and its own live sync:
 
 Everything (questions, sets, live game state) is stored in `data.json`.
 
+## Access levels and links
+
+| Link | Who | Access |
+|---|---|---|
+| `/` | anyone | Display — chooser of **all** live games |
+| `/?game=<id>` | anyone | Display — opens **directly into one game** |
+| `/control` | master (`HOST_PIN`) | Everything: library, sets, games, all controllers |
+| `/control?game=<id>` | that game's PIN | Controller **locked to that one game** |
+
+**Master (you):** log in at `/control` with `HOST_PIN`. In the **Games** tab each
+game has a *Save PIN* box — give each game its own PIN, and use **Display link**
+/ **Host link** to copy the two shareable links for that game.
+
+**Limited host:** opens the host link (`/control?game=<id>`), enters that game's
+PIN once, and gets a controller with only that game's board — no game switcher,
+no Library or Games tabs, and the server rejects any action for any other game.
+Watching the display is always public; only controlling needs a PIN.
+
 ## Run locally
 
 ```
